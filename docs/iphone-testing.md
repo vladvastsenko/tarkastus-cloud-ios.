@@ -16,6 +16,8 @@ The minimum supported OS is iOS 16.0. No backend account migration or deletion o
 
 ## Shared PDF exchange (implementation stage)
 
+Cloud does not offer collaborative editing, shared editable reports, shared templates, or shared customer directories. Each user edits and stores their own reports locally. Only completed PDF files are exchanged through the selected shared Google Drive folder. Private backups remain separate. Use the same PDF-only wording in App Store Connect and product marketing.
+
 The PDF exchange engine now targets the same top-level `TarkastusCloud_PDF` folder inside the company-selected Drive folder as the current Android release branch. It preserves the relative subfolder structure and exchanges finished PDFs only. It does not publish report JSON, photos, templates, or personal backups.
 
 - A PDF present on only one side is copied to the other.
