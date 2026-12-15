@@ -16,6 +16,13 @@ struct CloudPDFExchangeTests {
             precondition(p.isPDF(name), "Valid name: " + name)
         }
         precondition(!p.isPDF("private.json"))
+        // Cross-platform staging and draft names must never enter the finished PDF archive.
+        for name in ["TARKASTUS-PENDING-x.PDF", "tarkastus-pdf-upload-x.pdf", "TARKASTUS-PDF-UPLOAD-x.PDF", "DRAFT-TarkastusPro-x.pdf", "draft-test.pdf", " report.pdf", "report.pdf ", "bad\nname.pdf", ".pdf", "nested/report.pdf"] {
+            precondition(!CloudPDFExchangePolicy.isPDF(name), "Unsafe shared PDF name: " + name)
+        }
+        for name in ["Report.PDF", "Отчёт.pdf", "Kohde 1.pdf", "Äänekoski.pdf"] {
+            precondition(CloudPDFExchangePolicy.isPDF(name), "Valid shared PDF name: " + name)
+        }
         precondition(!p.isPDF("photo.jpg"))
         precondition(p.validPDF(Data("%PDF-1.7".utf8)))
         precondition(!p.validPDF(Data("not a PDF".utf8)))

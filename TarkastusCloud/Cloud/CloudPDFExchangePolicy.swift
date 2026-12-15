@@ -6,15 +6,19 @@ enum CloudPDFExchangeDecision: Equatable {
 
 enum CloudPDFExchangePolicy {
     static func validName(_ name: String) -> Bool {
-        !name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty &&
-        !name.hasPrefix(".") &&
-        !name.hasPrefix("tarkastus-pending-") &&
-        !name.contains("/") && !name.contains("\\") &&
-        !name.contains("\u{0}")
+        let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
+        let lower = trimmed.lowercased()
+        return !trimmed.isEmpty && name == trimmed &&
+            !lower.hasPrefix(".") &&
+            !lower.hasPrefix("tarkastus-pending-") &&
+            !lower.hasPrefix("tarkastus-pdf-upload-") &&
+            !lower.hasPrefix("draft-") &&
+            !name.contains("/") && !name.contains("\\") &&
+            name.rangeOfCharacter(from: .controlCharacters) == nil
     }
 
     static func isPDF(_ name: String) -> Bool {
-        validName(name) && (name as NSString).pathExtension.lowercased() == "pdf"
+        validName(name) && name.count > 4 && (name as NSString).pathExtension.lowercased() == "pdf"
     }
 
     static func validPDF(_ data: Data) -> Bool {
