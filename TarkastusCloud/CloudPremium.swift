@@ -37,7 +37,7 @@ final class CloudPremium: ObservableObject {
     func start() async {
         if listener == nil {
             listener = Task { [weak self] in
-                for await update in Transaction.updates {
+                for await update in StoreKit.Transaction.updates {
                     guard let self, !Task.isCancelled else { return }
                     if case .verified(let transaction) = update,
                        transaction.productID == Self.productID {
@@ -53,7 +53,7 @@ final class CloudPremium: ObservableObject {
     func refresh() async {
         var active = false
         var latestExpiry: Date?
-        for await result in Transaction.currentEntitlements {
+        for await result in StoreKit.Transaction.currentEntitlements {
             guard case .verified(let transaction) = result,
                   transaction.productID == Self.productID,
                   transaction.revocationDate == nil,
@@ -83,8 +83,16 @@ final class CloudPremium: ObservableObject {
         } catch { message = CloudPremiumWords.text(.failed) }
     }
 
+    var canPurchase: Bool {
+#if DEBUG
+        true
+#else
+        false
+#endif
+    }
+
     func purchase() async {
-        guard !busy, let product else { return }
+        guard canPurchase, !busy, let product else { return }
         busy = true
         message = ""
         defer { busy = false }
@@ -149,7 +157,7 @@ struct CloudPremiumView: View {
                     Text(product.description)
                     Button(CloudPremiumWords.text(.subscribe)) {
                         Task { await premium.purchase() }
-                    }.disabled(premium.entitled || premium.busy)
+                    }.disabled(!premium.canPurchase || premium.entitled || premium.busy)
                 }
                 Button(CloudPremiumWords.text(.restore)) {
                     Task { await premium.restore() }
