@@ -1,6 +1,6 @@
 # iPhone and iPad testing
 
-The universal Cloud build no longer uses a Tarkastus account, Firebase, or the old account-linked Google login. Local reports and backups are preserved. The Google Drive link is temporary; the PDF-only shared-folder integration is a separate task.
+The universal Cloud build no longer uses a Tarkastus account, Firebase, or the old account-linked Google login. Local reports and backups are preserved. The Debug build now includes a standalone Google Drive connection for PDF-only sharing. The Release build keeps this connection disabled until production entitlement and OAuth review are complete.
 
 ## Build and test
 
@@ -10,7 +10,7 @@ The universal Cloud build no longer uses a Tarkastus account, Firebase, or the o
 - For physical devices, select your Apple development team in Xcode and configure signing. The unsigned IPA workflow is not an App Store or TestFlight release.
 - Verify first launch language selection, subsequent welcome screen, biometric protection, report editors, PDF generation, photo and plan editing, and local backups.
 - Check that reinstall/restore works before any release.
-- Do not use the removed Firebase setup script or embed GoogleService-Info.plist. A standalone Drive integration will require its own configuration and tests.
+- Do not use the removed Firebase setup script or embed GoogleService-Info.plist. The standalone Google OAuth client ID and redirect scheme are generated from project.yml. No Firebase configuration or Google client secret is needed.
 
 The minimum supported OS is iOS 16.0. No backend account migration or deletion of previously created Firebase accounts is performed by this source-code change.
 
@@ -24,4 +24,13 @@ The PDF exchange engine now targets the same top-level `TarkastusCloud_PDF` fold
 - Invalid PDF headers, duplicate Drive names, unsafe path components, and failed content verification are rejected. Pending Android uploads are ignored.
 - No legacy folder is automatically migrated or deleted.
 
-The new engine is not yet exposed in the settings UI. Before enabling it, add standalone Google Drive authorization (without Firebase or a Tarkastus account), explicit account/company-folder binding, a conflict review flow, and Premium entitlement checks. Personal backups must remain separate from the shared company folder. Validate the OAuth configuration and two-way exchange on real iOS and Android devices, including reinstall and a shared folder containing existing PDFs. The current regression test exercises the exchange policy; it is not an end-to-end Google Drive test.
+In Debug, open Settings → Backup and synchronization → Google Drive:
+1. Connect the Google account. This is Drive authorization only.
+2. List folders (includes My Drive root folders and directly shared folders), or enter a folder ID or Google Drive folder link.
+3. Check folder. The selected folder must be a non-root folder with permission to add children.
+4. Confirm Synchronize. Before the first transfer, the archive is bound to the Google identity and selected company folder. Disconnecting does not remove this binding. No report metadata or personal backups are synchronized.
+5. Check the upload/download/conflict counts. A same-name PDF with different contents remains intact on both devices.
+
+The configured iOS OAuth client is the previously used client for bundle ID fi.vladi.tarkastuscloud. Confirm it remains active in Google Cloud, enable the Drive API, and configure OAuth consent/test users. This prototype requests the restricted full Drive scope because it must enumerate and exchange existing PDFs inside a user-selected shared folder. Before production, evaluate a narrower Google Picker/drive.file approach; if restricted scope remains necessary, complete applicable Google verification and policy requirements. See https://developers.google.com/workspace/drive/api/guides/api-specific-auth.
+
+The feature remains Debug-only, not an unrestricted Free feature. Before production, implement StoreKit Premium entitlement, a conflict review flow, account/folder migration with isolation of old data, and private Drive backups with separate folder validation. Existing local backups are unchanged. Validate the OAuth configuration and two-way exchange on real iOS and Android devices, including reinstall and a shared folder containing existing PDFs. The current regression test exercises the exchange policy; it is not an end-to-end Google Drive test.
