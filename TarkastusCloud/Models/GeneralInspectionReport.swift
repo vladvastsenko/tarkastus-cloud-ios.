@@ -3,7 +3,7 @@ import Foundation
 // Stable IDs match the general-purpose Android Cloud presets.
 // Optional storage permits decoding archives created before report types were introduced.
 enum UniversalReportType: String, CaseIterable, Identifiable {
-    case inspection, defects, handover, warranty, visit, supervision
+    case inspection, defects, handover, warranty, visit, supervision, custom, freeform
     var id: String { rawValue }
     func title(language: String) -> String {
         let languages = ["fi", "en", "sv", "nb", "da", "et", "lv", "lt", "ru"]
@@ -13,7 +13,9 @@ enum UniversalReportType: String, CaseIterable, Identifiable {
             .handover: ["Vastaanottotarkastus", "Handover inspection", "Slutbesiktning", "Overtakelsesbefaring", "Afleveringsforretning", "Vastuvõtuakt", "Pieņemšanas pārbaude", "Priėmimo patikra", "Приёмочная проверка"],
             .warranty: ["Takuutarkastus", "Warranty inspection", "Garantibesiktning", "Garantibefaring", "Garantieftersyn", "Garantiikontroll", "Garantijas pārbaude", "Garantinė patikra", "Гарантийная проверка"],
             .visit: ["Työmaakäyntiraportti", "Site visit report", "Byggplatsbesöksrapport", "Byggeplassrapport", "Byggepladsrapport", "Objekti külastuse aruanne", "Objekta apmeklējuma pārskats", "Objekto vizito ataskaita", "Отчёт о посещении объекта"],
-            .supervision: ["Valvontapöytäkirja", "Supervision report", "Kontrollprotokoll", "Kontrollrapport", "Kontrolrapport", "Järelevalveakt", "Uzraudzības protokols", "Priežiūros protokolas", "Протокол строительного контроля"]
+            .supervision: ["Valvontapöytäkirja", "Supervision report", "Kontrollprotokoll", "Kontrollrapport", "Kontrolrapport", "Järelevalveakt", "Uzraudzības protokols", "Priežiūros protokolas", "Протокол строительного контроля"],
+            .custom: ["Oma raportti", "Custom report", "Egen rapport", "Egen rapport", "Egen rapport", "Oma aruanne", "Pielāgots pārskats", "Individuali ataskaita", "Собственный отчёт"],
+            .freeform: ["Vapaamuotoinen asiakirja", "Free-form document", "Dokument i fri form", "Dokument i fri form", "Dokument i fri form", "Vabas vormis dokument", "Brīvas formas dokuments", "Laisvos formos dokumentas", "Свободная форма документа"]
         ]
         let index = languages.firstIndex(of: String(language.split(separator: "-").first ?? "en")) ?? 1
         return titles[self]?[index] ?? rawValue
@@ -22,7 +24,14 @@ enum UniversalReportType: String, CaseIterable, Identifiable {
 
 struct GeneralInspectionReport: Codable, Equatable {
     var reportType: String? = nil
+    var documentTitle: String? = nil
+    var useSharedSettings: Bool? = nil
     var kind: UniversalReportType { UniversalReportType(rawValue: reportType ?? "") ?? .inspection }
+    var includesSharedSettings: Bool { kind != .freeform || useSharedSettings == true }
+    func title(language: String) -> String {
+        let custom = (documentTitle ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+        return custom.isEmpty ? kind.title(language: language) : custom
+    }
     var id: String = UUID().uuidString.lowercased()
     var createdAt: String = ReportDate.today
     var folderPath: String = ""
@@ -81,3 +90,26 @@ struct GeneralReportPhoto: Codable, Equatable {
     var annotatedPath: String = ""
 }
 
+
+
+// Small shared UI vocabulary for the existing nine locales; no implicit translation
+// of the author's titles, field names or values.
+enum UniversalEditorLabel {
+    case title, settings, fields, fieldName, fieldValue, addField, remove, fieldHeading
+    func text(_ language: String) -> String {
+        let languages = ["fi", "en", "sv", "nb", "da", "et", "lv", "lt", "ru"]
+        let index = languages.firstIndex(of: String(language.split(separator: "-").first ?? "en")) ?? 1
+        let values: [String]
+        switch self {
+        case .title: values = ["Asiakirjan otsikko", "Document title", "Dokumentets titel", "Dokumenttittel", "Dokumenttitel", "Dokumendi pealkiri", "Dokumenta nosaukums", "Dokumento pavadinimas", "Название документа"]
+        case .settings: values = ["Käytä asetuksia", "Use settings", "Använd inställningar", "Bruk innstillinger", "Brug indstillinger", "Kasuta seadeid", "Izmantot iestatījumus", "Naudoti nustatymus", "Использовать настройки"]
+        case .fields: values = ["Omat lisäkentät", "Custom fields", "Egna fält", "Egne felt", "Egne felter", "Oma väljad", "Pielāgotie lauki", "Pasirinktiniai laukai", "Собственные поля"]
+        case .fieldName: values = ["Kentän nimi", "Field name", "Fältnamn", "Feltnavn", "Feltnavn", "Välja nimi", "Lauka nosaukums", "Lauko pavadinimas", "Название поля"]
+        case .fieldValue: values = ["Arvo", "Value", "Värde", "Verdi", "Værdi", "Väärtus", "Vērtība", "Reikšmė", "Значение"]
+        case .addField: values = ["Lisää kenttä", "Add field", "Lägg till fält", "Legg til felt", "Tilføj felt", "Lisa väli", "Pievienot lauku", "Pridėti lauką", "Добавить поле"]
+        case .remove: values = ["Poista", "Delete", "Ta bort", "Slett", "Slet", "Kustuta", "Dzēst", "Pašalinti", "Удалить"]
+        case .fieldHeading: values = ["PDF-otsikko", "PDF section title", "PDF-avsnittets titel", "PDF-seksjonstittel", "PDF-afsnitstitel", "PDF-jaotise pealkiri", "PDF sadaļas nosaukums", "PDF skyriaus pavadinimas", "Заголовок раздела PDF"]
+        }
+        return values[index]
+    }
+}
