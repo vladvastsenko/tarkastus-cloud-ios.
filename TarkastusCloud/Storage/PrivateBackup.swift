@@ -8,6 +8,7 @@ struct PrivateBackup: Codable {
     let pdfs: [String: Data]?
     @MainActor
     static func create(store: LocalReportStore) throws -> URL {
+        guard store.isAvailable else { throw CocoaError(.fileReadCorruptFile) }
         var images: [String: Data] = [:]
         let fm = FileManager.default
         if fm.fileExists(atPath: PhotoFiles.directory.path) {
@@ -51,7 +52,7 @@ struct PrivateBackup: Codable {
     }
     private static func validPDFPath(_ path: String) -> Bool {
         let parts = path.components(separatedBy: "/")
-        return !path.contains("\\") && parts.count <= 32 && parts.allSatisfy { !$0.isEmpty && $0 != "." && $0 != ".." } && (path as NSString).pathExtension.lowercased() == "pdf"
+        return !path.contains("\\") && parts.count <= 32 && parts.allSatisfy { CloudPDFExchangePolicy.validName($0) } && (path as NSString).pathExtension.lowercased() == "pdf"
     }
     @MainActor
     func restore(store: LocalReportStore) throws -> URL {
@@ -61,36 +62,55 @@ struct PrivateBackup: Codable {
         try fm.createDirectory(at: recovery, withIntermediateDirectories: true)
         let saved = recovery.appendingPathComponent(UUID().uuidString + ".json")
         try fm.copyItem(at: safety, to: saved)
-        try fm.createDirectory(at: PhotoFiles.directory, withIntermediateDirectories: true)
-        // Never overwrite a different existing image; abort before changing the archive.
-        for (name, data) in images {
-            let target = PhotoFiles.directory.appendingPathComponent(name)
-            if fm.fileExists(atPath: target.path) {
-                guard try Data(contentsOf: target) == data else { throw CocoaError(.fileWriteFileExists) }
-            }
-        }
-        for (name, data) in images {
-            let target = PhotoFiles.directory.appendingPathComponent(name)
-            if !fm.fileExists(atPath: target.path) {
-                try data.write(to: target, options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])
-            }
-        }
+        defer { try? fm.removeItem(at: safety.deletingLastPathComponent()) }
         let pdfRoot = try PDFArchive.directory()
-        for (path, data) in pdfs ?? [:] {
-            guard Self.validPDFPath(path) else { throw CocoaError(.fileReadCorruptFile) }
-            let target = pdfRoot.appendingPathComponent(path)
-            if fm.fileExists(atPath: target.path) {
-                guard try Data(contentsOf: target) == data else { throw CocoaError(.fileWriteFileExists) }
+        var writes: [(URL, Data)] = []
+        // Validate ALL destination paths and existing contents before writing any file.
+        func preflight(_ root: URL, _ components: [String], _ data: Data) throws {
+            var target = root
+            for (index, component) in components.enumerated() {
+                target = target.appendingPathComponent(component)
+                let isLast = index == components.count - 1
+                if let info = try? fm.attributesOfItem(atPath: target.path) {
+                    let type = info[.type] as? FileAttributeType
+                    guard type == (isLast ? .typeRegular : .typeDirectory) else {
+                        throw CocoaError(.fileWriteFileExists)
+                    }
+                    if isLast {
+                        guard try Data(contentsOf: target) == data else {
+                            throw CocoaError(.fileWriteFileExists)
+                        }
+                        return
+                    }
+                }
             }
+            writes.append((target, data))
+        }
+        for (name, data) in images {
+            guard CloudPDFExchangePolicy.validName(name), UIImage(data: data) != nil else {
+                throw CocoaError(.fileReadCorruptFile)
+            }
+            try preflight(PhotoFiles.directory, [name], data)
         }
         for (path, data) in pdfs ?? [:] {
-            let target = pdfRoot.appendingPathComponent(path)
-            if !fm.fileExists(atPath: target.path) {
+            guard Self.validPDFPath(path), CloudPDFExchangePolicy.validPDF(data) else {
+                throw CocoaError(.fileReadCorruptFile)
+            }
+            try preflight(pdfRoot, path.components(separatedBy: "/"), data)
+        }
+        // All writes are additive; roll back only files created by this restore if it fails.
+        var created: [URL] = []
+        do {
+            for (target, data) in writes {
                 try fm.createDirectory(at: target.deletingLastPathComponent(), withIntermediateDirectories: true)
-                try data.write(to: target, options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])
+                try data.write(to: target, options: [.withoutOverwriting, .completeFileProtectionUntilFirstUserAuthentication])
+                created.append(target)
             }
+            guard store.commit(archive) else { throw CocoaError(.fileWriteUnknown) }
+        } catch {
+            for url in created.reversed() { try? fm.removeItem(at: url) }
+            throw error
         }
-        guard store.commit(archive) else { throw CocoaError(.fileWriteUnknown) }
         return saved
     }
 }
