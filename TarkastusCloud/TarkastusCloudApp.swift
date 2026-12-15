@@ -4,6 +4,8 @@ import GoogleSignIn
 @main
 struct TarkastusCloudApp: App {
     @StateObject private var store = LocalReportStore()
+    @StateObject private var premium = CloudPremium()
+    @Environment(\.scenePhase) private var scenePhase
     @AppStorage("appLanguage") private var appLanguage = "en"
     var body: some Scene {
         WindowGroup {
@@ -69,6 +71,11 @@ struct TarkastusCloudApp: App {
                 } message: { Text(store.errorMessage ?? "") }
             }
             }
+            }
+            .environmentObject(premium)
+            .task { await premium.start() }
+            .onChange(of: scenePhase) { phase in
+                if phase == .active { Task { await premium.refresh() } }
             }
             .onOpenURL { url in
 #if DEBUG
