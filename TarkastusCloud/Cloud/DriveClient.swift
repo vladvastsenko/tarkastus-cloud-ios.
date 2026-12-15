@@ -109,19 +109,73 @@ struct DriveClient {
         let parents: [String]?
         let trashed: Bool?
     }
-    func validatePrivateFolder(_ id: String, excluding company: String) async throws {
-        guard !id.isEmpty, id != "root", id != company else { throw DriveError.invalidName }
+    private func privacy(_ id: String) async throws -> FolderPrivacy {
+        guard id.range(of: "^[A-Za-z0-9_-]+$", options: .regularExpression) != nil else {
+            throw DriveError.invalidName
+        }
+        let data = try await request(base + "/files/" + id, query: [
+            .init(name: "fields", value: "mimeType,ownedByMe,shared,parents,trashed"),
+            .init(name: "supportsAllDrives", value: "true")
+        ])
+        return try JSONDecoder().decode(FolderPrivacy.self, from: data)
+    }
+
+    private func ancestorIDs(_ id: String) async throws -> Set<String> {
         var pending = [id]
         var visited = Set<String>()
         while let next = pending.popLast() {
             guard visited.insert(next).inserted else { continue }
-            guard visited.count <= 64, next != company else { throw DriveError.invalidName }
-            let data = try await request(base + "/files/" + next, query: [.init(name: "fields", value: "mimeType,ownedByMe,shared,parents,trashed"), .init(name: "supportsAllDrives", value: "true")])
-            let item = try JSONDecoder().decode(FolderPrivacy.self, from: data)
-            guard item.mimeType == "application/vnd.google-apps.folder", item.ownedByMe == true, item.shared == false, item.trashed != true else {
-                throw NSError(domain: "PrivateBackup", code: 1, userInfo: [NSLocalizedDescriptionKey: "Choose a private folder owned only by you, outside the company folder."])
-            }
+            guard visited.count <= 64 else { throw DriveError.invalidName }
+            let item = try await privacy(next)
+            guard item.trashed != true else { throw DriveError.invalidName }
             pending.append(contentsOf: item.parents ?? [])
+        }
+        return visited
+    }
+
+    static let privateBackupFolderName = "TarkastusCloud_Private_iOS"
+
+    func excludePrivateBackupFolder(_ company: String) async throws {
+        let folders = try await children(of: "root").filter { $0.name == Self.privateBackupFolderName }
+        let ancestors = try await ancestorIDs(company)
+        guard !folders.contains(where: { ancestors.contains($0.id) }) else { throw DriveError.invalidName }
+    }
+
+    func privateBackupFolder(excluding company: String) async throws -> String {
+        let id = try await ensureFolder(name: Self.privateBackupFolderName, parent: "root")
+        try await validatePrivateFolder(id, excluding: company)
+        return id
+    }
+
+    func validatePrivateFolder(_ id: String, excluding company: String) async throws {
+        guard !id.isEmpty, id != "root", id != company else { throw DriveError.invalidName }
+        let fields = [URLQueryItem(name: "fields", value: "id,name,mimeType,trashed,capabilities(canAddChildren)")]
+        let root = try JSONDecoder().decode(SharedFolder.self,
+            from: await request(base + "/files/root", query: fields))
+        guard id != root.id else { throw DriveError.invalidName }
+        let ancestors = try await ancestorIDs(id)
+        guard company.isEmpty || !ancestors.contains(company) else { throw DriveError.invalidName }
+        if !company.isEmpty {
+            let companyAncestors = try await ancestorIDs(company)
+            guard !companyAncestors.contains(id) else { throw DriveError.invalidName }
+        }
+        // Every non-root ancestor must be private and owned by the connected user.
+        for next in ancestors where next != root.id {
+            let item = try await privacy(next)
+            guard item.mimeType == "application/vnd.google-apps.folder",
+                  item.ownedByMe == true, item.shared == false, item.trashed != true else {
+                throw NSError(domain: "PrivateBackup", code: 1, userInfo: [
+                    NSLocalizedDescriptionKey: "Choose a private folder owned only by you, outside the company folder."
+                ])
+            }
+        }
+    }
+
+    func validatePrivateBackupFile(_ id: String, in folder: String) async throws {
+        let item = try await privacy(id)
+        guard item.mimeType == "application/json", item.ownedByMe == true,
+              item.shared == false, item.trashed != true, item.parents == [folder] else {
+            throw DriveError.invalidName
         }
     }
     func download(id: String) async throws -> Data {
