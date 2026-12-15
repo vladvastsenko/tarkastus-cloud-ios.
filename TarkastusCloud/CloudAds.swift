@@ -103,3 +103,20 @@ struct CloudTestBanner: UIViewRepresentable {
     }
     func updateUIView(_ uiView: BannerView, context: Context) {}
 }
+
+enum CloudAdsPrivacyWords {
+    static func label(_ language: String) -> String {
+        let translations = [
+            "en": "Advertising privacy options",
+            "fi": "Mainonnan tietosuoja-asetukset",
+            "ru": "Настройки конфиденциальности рекламы",
+            "et": "Reklaamide privaatsusseaded",
+            "sv": "Integritetsinställningar för annonser",
+            "nb": "Personverninnstillinger for annonser",
+            "da": "Privatlivsindstillinger for annoncer",
+            "lv": "Reklāmu konfidencialitātes iestatījumi",
+            "lt": "Reklamų privatumo nustatymai"
+        ]
+        return translations[language] ?? translations["en"]!
+    }
+}
