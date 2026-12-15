@@ -98,6 +98,8 @@ struct LanguageGate<Content: View>: View {
             "et": ["Tere hommikust","Tere päevast","Tere õhtust"],
             "lv": ["Labrīt","Labdien","Labvakar"],
             "lt": ["Labas rytas","Laba diena","Labas vakaras"],
+            "fr": ["Bonjour","Bon après-midi","Bonsoir"],
+            "es": ["Buenos días","Buenas tardes","Buenas noches"],
             "de": ["Guten Morgen","Guten Tag","Guten Abend"],
             "ru": ["Доброе утро","Добрый день","Добрый вечер"]
         ]
