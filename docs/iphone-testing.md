@@ -62,3 +62,13 @@ All 25 planned languages are now active in the interface and independent PDF lan
 All 16 additional locale drafts under `localization/staged` contain 249 interface keys and 72 standard PDF captions each, with no missing entries. The app packages the reviewed candidate strings, and dynamic dictionaries for report types, custom fields, PDF settings, plans, photos, templates, greetings, Premium, network and advertising cover the same locale set. User-entered content is preserved in its original language.
 
 CI runs `python3 scripts/check_localization.py` and `python3 scripts/check_staged_localization.py --require-complete` to validate coverage and placeholder consistency. These are structural checks, not a guarantee of linguistic or visual quality. Native iPhone/iPad and PDF rendering checks remain necessary, including Greek and Cyrillic text, long labels, and switching interface and PDF languages independently. Some base keys are legacy and should be audited before release.
+
+## Stabilization and device validation
+
+- Shared PDF uploads are staged under `tarkastus-pending-` names and verified by SHA-256 before publication. Simultaneous uploads can still create duplicate names because Drive does not enforce unique sibling names; synchronization rejects ambiguous names and never overwrites a different PDF. Interrupted staging objects are ignored.
+- Local PDF exports preserve earlier files using numeric suffixes only when the normal name already exists. Preview uses an isolated temporary directory. Tests cover filename sanitization, Unicode length and collision preservation.
+- Private restore checks all destination conflicts before writing and rolls back newly added files if committing the archive fails. A recovery copy remains available. A device crash during restoration and large backup memory use still require testing.
+- Interstitial eligibility is read from the persisted successful export counter. Ads are only requested by online Free users in Debug after consent; test the transition back from an editor, consent rejection, app restart and Premium changes on actual devices.
+- CI includes Foundation-only regression tests for shared PDF policy and backup restore. CI supersedes stale PR builds while keeping manually requested device builds independent.
+
+Before release, verify eight report types, all attachment and PDF layouts, the 25 interface and PDF locales, biometry, Android/iOS shared PDF round trips, Google account isolation and private restore on a clean device. StoreKit purchases, trial and price must be configured and tested in App Store Connect. Production Drive and ad requests remain disabled; enable only after OAuth, AdMob consent/privacy and Apple signing/configuration review.
