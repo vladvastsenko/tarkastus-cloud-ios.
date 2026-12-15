@@ -89,6 +89,12 @@ struct CloudNetworkGate<Content: View>: View {
             "cs": ["Je vyžadováno připojení k internetu", "Free vyžaduje připojení. Připojte se znovu nebo použijte Premium pro práci offline. Otevřený koncept zůstane zachován."],
             "sk": ["Vyžaduje sa pripojenie k internetu", "Free vyžaduje pripojenie. Pripojte sa znova alebo použite Premium na prácu offline. Otvorený koncept zostane zachovaný."],
             "hu": ["Internetkapcsolat szükséges", "A Free kapcsolódást igényel. Csatlakozzon újra, vagy használja a Premiumot offline munkához. A megnyitott piszkozat megmarad."],
+            "ro": ["Este necesară o conexiune la internet", "Free necesită o conexiune. Reconectați-vă pentru a continua sau utilizați Premium pentru lucrul offline. Ciorna deschisă este păstrată."],
+            "bg": ["Необходима е интернет връзка", "Free изисква връзка. Свържете се отново или използвайте Premium за работа офлайн. Отворената чернова се запазва."],
+            "hr": ["Potrebna je internetska veza", "Free zahtijeva vezu. Ponovno se povežite ili koristite Premium za rad izvan mreže. Otvoreni nacrt ostaje sačuvan."],
+            "sl": ["Potrebna je internetna povezava", "Free zahteva povezavo. Znova se povežite ali uporabite Premium za delo brez povezave. Odprti osnutek ostane ohranjen."],
+            "el": ["Απαιτείται σύνδεση στο διαδίκτυο", "Το Free απαιτεί σύνδεση. Συνδεθείτε ξανά ή χρησιμοποιήστε το Premium για εργασία εκτός σύνδεσης. Το ανοιχτό πρόχειρο διατηρείται."],
+            "uk": ["Потрібне підключення до інтернету", "Free потребує з’єднання. Підключіться знову або використовуйте Premium для роботи офлайн. Відкрита чернетка зберігається."],
             "de": ["Internetverbindung erforderlich", "Free benötigt eine Verbindung. Stellen Sie die Verbindung wieder her oder verwenden Sie Premium für die Offline-Arbeit. Ihr geöffneter Entwurf bleibt erhalten."],
             "lt": ["Reikalingas interneto ryšys", "Free reikia ryšio. Prisijunkite arba naudokite Premium darbui neprisijungus. Atvertas juodraštis išlieka."]
         ]
