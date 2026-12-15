@@ -30,6 +30,13 @@ struct GeneralInspectionReport: Codable, Equatable {
     var resolvedPaper: CloudPDFPaper { CloudPDFPaper(rawValue: pdfPaper ?? "") ?? CloudPDFOptions.defaultPaper }
     var resolvedPhotoCount: Int { CloudPDFOptions.photoCounts.contains(pdfPhotosPerPage ?? 0) ? (pdfPhotosPerPage ?? 4) : CloudPDFOptions.defaultCount }
     var customSections: [CloudCustomSection]? = nil
+    var planPages: [CloudPlanPage]? = nil
+    var numberedPins: [CloudNumberedPin] {
+        observations.enumerated().compactMap { index, observation in
+            guard let pin = observation.planPin, pin.valid else { return nil }
+            return CloudNumberedPin(number: index + 1, pin: pin)
+        }
+    }
     var useSharedSettings: Bool? = nil
     var kind: UniversalReportType { UniversalReportType(rawValue: reportType ?? "") ?? .inspection }
     var includesSharedSettings: Bool { (kind != .freeform && kind != .custom) || useSharedSettings == true }
@@ -82,6 +89,7 @@ struct CustomReportField: Codable, Equatable {
 }
 
 struct InspectionObservation: Codable, Equatable {
+    var planPin: CloudPlanPin? = nil
     var id: String = UUID().uuidString.lowercased()
     var location: String = ""
     var description: String = ""
@@ -90,6 +98,7 @@ struct InspectionObservation: Codable, Equatable {
 }
 
 struct GeneralReportPhoto: Codable, Equatable {
+    var category: String? = nil
     var id: String = UUID().uuidString.lowercased()
     var filePath: String
     var caption: String = ""
