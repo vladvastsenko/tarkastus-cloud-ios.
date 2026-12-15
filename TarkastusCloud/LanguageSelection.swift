@@ -110,6 +110,11 @@ struct LanguageGate<Content: View>: View {
             "es": ["Buenos días","Buenas tardes","Buenas noches"],
             "it": ["Buongiorno","Buon pomeriggio","Buonasera"],
             "pl": ["Dzień dobry","Dzień dobry","Dobry wieczór"],
+            "nl": ["Goedemorgen","Goedemiddag","Goedenavond"],
+            "pt": ["Bom dia","Boa tarde","Boa noite"],
+            "cs": ["Dobré ráno","Dobré odpoledne","Dobrý večer"],
+            "sk": ["Dobré ráno","Dobré popoludnie","Dobrý večer"],
+            "hu": ["Jó reggelt","Jó napot","Jó estét"],
             "de": ["Guten Morgen","Guten Tag","Guten Abend"],
             "ru": ["Доброе утро","Добрый день","Добрый вечер"]
         ]
