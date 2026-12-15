@@ -22,23 +22,23 @@ struct CloudNumberedPin: Equatable, Identifiable {
     var id: Int { number }
 }
 enum CloudMediaWords {
-    static func plans(_ l: String) -> String { CloudCustomWords.pick(l, ["Plans","Piirustukset","Ritningar","Tegninger","Tegninger","Joonised","Rasējumi","Brėžiniai","Чертежи"]) }
-    static func importPlan(_ l: String) -> String { CloudCustomWords.pick(l, ["Import PDF plan","Tuo PDF-piirustus","Importera PDF-ritning","Importer PDF-tegning","Importér PDF-tegning","Impordi PDF-joonis","Importēt PDF rasējumu","Importuoti PDF brėžinį","Импорт чертежа PDF"]) }
-    static func page(_ l: String) -> String { CloudCustomWords.pick(l, ["Page","Sivu","Sida","Side","Side","Leht","Lapa","Puslapis","Страница"]) }
-    static func addPages(_ l: String) -> String { CloudCustomWords.pick(l, ["Add selected pages","Lisää valitut sivut","Lägg till valda sidor","Legg til valgte sider","Tilføj valgte sider","Lisa valitud lehed","Pievienot izvēlētās lapas","Pridėti pasirinktus puslapius","Добавить выбранные страницы"]) }
-    static func pin(_ l: String) -> String { CloudCustomWords.pick(l, ["Mark on plan","Merkitse piirustukseen","Markera på ritning","Marker på tegning","Markér på tegning","Märgi joonisele","Atzīmēt rasējumā","Pažymėti brėžinyje","Отметить на чертеже"]) }
-    static func tap(_ l: String) -> String { CloudCustomWords.pick(l, ["Tap the position on the plan.","Napauta kohtaa piirustuksessa.","Tryck på platsen på ritningen.","Trykk på stedet på tegningen.","Tryk på stedet på tegningen.","Puuduta asukohta joonisel.","Pieskarieties vietai rasējumā.","Palieskite vietą brėžinyje.","Нажмите на нужное место чертежа."]) }
-    static func comment(_ l: String) -> String { CloudCustomWords.pick(l, ["Comment","Kommentti","Kommentar","Kommentar","Kommentar","Kommentaar","Komentārs","Komentaras","Комментарий"]) }
-    static func edit(_ l: String) -> String { CloudCustomWords.pick(l, ["Edit image","Muokkaa kuvaa","Redigera bild","Rediger bilde","Rediger billede","Muuda pilti","Rediģēt attēlu","Redaguoti vaizdą","Редактировать изображение"]) }
-    static func original(_ l: String) -> String { CloudCustomWords.pick(l, ["Restore original","Palauta alkuperäinen","Återställ original","Gjenopprett original","Gendan original","Taasta originaal","Atjaunot oriģinālu","Atkurti originalą","Вернуть оригинал"]) }
-    static func undo(_ l: String) -> String { CloudCustomWords.pick(l, ["Undo","Kumoa","Ångra","Angre","Fortryd","Võta tagasi","Atsaukt","Atšaukti","Отменить действие"]) }
-    static func caption(_ l: String) -> String { CloudCustomWords.pick(l, ["Photo caption","Kuvateksti","Bildtext","Bildtekst","Billedtekst","Foto kirjeldus","Attēla paraksts","Nuotraukos aprašymas","Описание фотографии"]) }
-    static func category(_ l: String) -> String { CloudCustomWords.pick(l, ["Photo category","Kuvan tyyppi","Fotokategori","Fotokategori","Fotokategori","Foto kategooria","Foto kategorija","Nuotraukos kategorija","Категория фотографии"]) }
+    static func plans(_ l: String) -> String { CloudCustomWords.pick(l, ["Plans","Piirustukset","Ritningar","Tegninger","Tegninger","Joonised","Rasējumi","Brėžiniai","Чертежи","Pläne"]) }
+    static func importPlan(_ l: String) -> String { CloudCustomWords.pick(l, ["Import PDF plan","Tuo PDF-piirustus","Importera PDF-ritning","Importer PDF-tegning","Importér PDF-tegning","Impordi PDF-joonis","Importēt PDF rasējumu","Importuoti PDF brėžinį","Импорт чертежа PDF","PDF-Plan importieren"]) }
+    static func page(_ l: String) -> String { CloudCustomWords.pick(l, ["Page","Sivu","Sida","Side","Side","Leht","Lapa","Puslapis","Страница","Seite"]) }
+    static func addPages(_ l: String) -> String { CloudCustomWords.pick(l, ["Add selected pages","Lisää valitut sivut","Lägg till valda sidor","Legg til valgte sider","Tilføj valgte sider","Lisa valitud lehed","Pievienot izvēlētās lapas","Pridėti pasirinktus puslapius","Добавить выбранные страницы","Ausgewählte Seiten hinzufügen"]) }
+    static func pin(_ l: String) -> String { CloudCustomWords.pick(l, ["Mark on plan","Merkitse piirustukseen","Markera på ritning","Marker på tegning","Markér på tegning","Märgi joonisele","Atzīmēt rasējumā","Pažymėti brėžinyje","Отметить на чертеже","Im Plan markieren"]) }
+    static func tap(_ l: String) -> String { CloudCustomWords.pick(l, ["Tap the position on the plan.","Napauta kohtaa piirustuksessa.","Tryck på platsen på ritningen.","Trykk på stedet på tegningen.","Tryk på stedet på tegningen.","Puuduta asukohta joonisel.","Pieskarieties vietai rasējumā.","Palieskite vietą brėžinyje.","Нажмите на нужное место чертежа.","Tippen Sie auf die Position im Plan."]) }
+    static func comment(_ l: String) -> String { CloudCustomWords.pick(l, ["Comment","Kommentti","Kommentar","Kommentar","Kommentar","Kommentaar","Komentārs","Komentaras","Комментарий","Kommentar"]) }
+    static func edit(_ l: String) -> String { CloudCustomWords.pick(l, ["Edit image","Muokkaa kuvaa","Redigera bild","Rediger bilde","Rediger billede","Muuda pilti","Rediģēt attēlu","Redaguoti vaizdą","Редактировать изображение","Bild bearbeiten"]) }
+    static func original(_ l: String) -> String { CloudCustomWords.pick(l, ["Restore original","Palauta alkuperäinen","Återställ original","Gjenopprett original","Gendan original","Taasta originaal","Atjaunot oriģinālu","Atkurti originalą","Вернуть оригинал","Original wiederherstellen"]) }
+    static func undo(_ l: String) -> String { CloudCustomWords.pick(l, ["Undo","Kumoa","Ångra","Angre","Fortryd","Võta tagasi","Atsaukt","Atšaukti","Отменить действие","Rückgängig"]) }
+    static func caption(_ l: String) -> String { CloudCustomWords.pick(l, ["Photo caption","Kuvateksti","Bildtext","Bildtekst","Billedtekst","Foto kirjeldus","Attēla paraksts","Nuotraukos aprašymas","Описание фотографии","Bildbeschreibung"]) }
+    static func category(_ l: String) -> String { CloudCustomWords.pick(l, ["Photo category","Kuvan tyyppi","Fotokategori","Fotokategori","Fotokategori","Foto kategooria","Foto kategorija","Nuotraukos kategorija","Категория фотографии","Fotokategorie"]) }
     static func categoryTitle(_ category: String, _ l: String) -> String {
         switch category {
-        case "before": return CloudCustomWords.pick(l, ["Before remediation","Ennen korjausta","Före åtgärd","Før utbedring","Før udbedring","Enne parandamist","Pirms novēršanas","Prieš šalinimą","До устранения"])
-        case "after": return CloudCustomWords.pick(l, ["After remediation","Korjauksen jälkeen","Efter åtgärd","Etter utbedring","Efter udbedring","Pärast parandamist","Pēc novēršanas","Po šalinimo","После устранения"])
-        default: return CloudCustomWords.pick(l, ["Photos","Valokuvat","Fotografier","Bilder","Fotos","Fotod","Fotogrāfijas","Nuotraukos","Обычные фотографии"])
+        case "before": return CloudCustomWords.pick(l, ["Before remediation","Ennen korjausta","Före åtgärd","Før utbedring","Før udbedring","Enne parandamist","Pirms novēršanas","Prieš šalinimą","До устранения","Vor der Mängelbeseitigung"])
+        case "after": return CloudCustomWords.pick(l, ["After remediation","Korjauksen jälkeen","Efter åtgärd","Etter utbedring","Efter udbedring","Pärast parandamist","Pēc novēršanas","Po šalinimo","После устранения","Nach der Mängelbeseitigung"])
+        default: return CloudCustomWords.pick(l, ["Photos","Valokuvat","Fotografier","Bilder","Fotos","Fotod","Fotogrāfijas","Nuotraukos","Обычные фотографии","Fotos"])
         }
     }
 }
