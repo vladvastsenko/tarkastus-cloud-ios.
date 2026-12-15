@@ -413,11 +413,8 @@ enum ReportPDF {
                 ("\(index+1)/\(pages.count)" as NSString).draw(at: CGPoint(x: page.width-65, y: page.height - 28), withAttributes: attrs)
             }
         }
-        let safe = name.components(separatedBy: CharacterSet(charactersIn: "/\\:*?\"<>|").union(.controlCharacters)).joined(separator: "_")
         let directory = preview ? FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true) : try PDFArchive.directory()
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
-        let url = directory.appendingPathComponent(safe + ".pdf")
-        try data.write(to: url, options: .atomic)
-        return url
+        return try CloudPDFExchangePolicy.storeSnapshot(data, name: name, directory: directory)
     }
 }
