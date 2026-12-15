@@ -43,7 +43,7 @@ final class CloudAds: ObservableObject {
         ready = ConsentInformation.shared.canRequestAds
         guard ready else { return }
         if !started {
-            MobileAds.shared.start()
+            await MobileAds.shared.start()
             started = true
         }
         await preload(premium: premium, network: network)
