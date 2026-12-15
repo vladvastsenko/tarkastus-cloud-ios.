@@ -33,6 +33,14 @@ struct CloudTemplateExchangeTests {
         invalid = wire
         invalid.templates[0].sections[0].fields[0].kind = "UNKNOWN"
         do { _ = try invalid.encode(); fatalError("accepted unknown field type") } catch {}
-        print("Cloud template exchange tests passed")
+        for count in CloudPDFOptions.photoCounts {
+            let grid = CloudPDFOptions.grid(count)
+            precondition(grid.columns * grid.rows == count)
+        }
+        precondition(CloudPDFOptions.grid(0).columns == 2)
+        precondition(CloudPDFOptions.grid(0).rows == 2)
+        precondition(abs(CloudPDFPaper.a4.bounds.width - 595.28) < 0.01)
+        precondition(abs(CloudPDFPaper.a3.bounds.height - 1190.55) < 0.01)
+        print("Cloud template exchange and PDF option tests passed")
     }
 }
