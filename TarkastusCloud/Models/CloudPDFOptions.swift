@@ -16,8 +16,8 @@ enum CloudPDFQuality: String, Codable, CaseIterable, Identifiable {
     var id: String { rawValue }
     func title(_ l: String) -> String {
         switch self {
-        case .ordinary: return CloudCustomWords.pick(l, ["Ordinary","Tavallinen","Normal","Vanlig","Normal","Tavaline","Parasta","Įprasta","Обычное"])
-        case .high: return CloudCustomWords.pick(l, ["High","Korkea","Hög","Høy","Høj","Kõrge","Augsta","Aukšta","Высокое"])
+        case .ordinary: return CloudCustomWords.pick(l, ["Ordinary","Tavallinen","Normal","Vanlig","Normal","Tavaline","Parasta","Įprasta","Обычное","Standard"])
+        case .high: return CloudCustomWords.pick(l, ["High","Korkea","Hög","Høy","Høj","Kõrge","Augsta","Aukšta","Высокое","Hoch"])
         }
     }
 }
@@ -48,12 +48,12 @@ struct CloudPDFOptions {
     }
 }
 enum CloudPDFWords {
-    static func settings(_ l: String) -> String { CloudCustomWords.pick(l, ["PDF settings","PDF-asetukset","PDF-inställningar","PDF-innstillinger","PDF-indstillinger","PDF-i seaded","PDF iestatījumi","PDF nustatymai","Настройки PDF"]) }
-    static func paper(_ l: String) -> String { CloudCustomWords.pick(l, ["Paper size","Paperikoko","Pappersstorlek","Papirstørrelse","Papirstørrelse","Paberi suurus","Papīra izmērs","Popieriaus dydis","Формат страницы"]) }
-    static func count(_ l: String) -> String { CloudCustomWords.pick(l, ["Photos per page","Kuvia sivulla","Foton per sida","Bilder per side","Fotos pr. side","Fotosid lehel","Foto lapā","Nuotraukos puslapyje","Фотографий на странице"]) }
-    static func quality(_ l: String) -> String { CloudCustomWords.pick(l, ["Photo quality","Kuvien laatu","Bildkvalitet","Bildekvalitet","Billedkvalitet","Fotode kvaliteet","Foto kvalitāte","Nuotraukų kokybė","Качество фотографий"]) }
-    static func preview(_ l: String) -> String { CloudCustomWords.pick(l, ["Preview PDF","PDF-esikatselu","Förhandsvisa PDF","Forhåndsvis PDF","Vis PDF","PDF-i eelvaade","PDF priekšskatījums","PDF peržiūra","Предпросмотр PDF"]) }
-    static func columns(_ l: String) -> String { CloudCustomWords.pick(l, ["Columns","Sarakkeet","Kolumner","Kolonner","Kolonner","Veerud","Kolonnas","Stulpeliai","Столбцы"]) }
-    static func rows(_ l: String) -> String { CloudCustomWords.pick(l, ["Rows","Rivit","Rader","Rader","Rækker","Read","Rindas","Eilutės","Ряды"]) }
-    static func separate(_ l: String) -> String { CloudCustomWords.pick(l, ["Separate photo pages","Erilliset kuvasivut","Separata fotosidor","Separate bildesider","Separate fotosider","Eraldi fotolehed","Atsevišķas foto lapas","Atskiri nuotraukų puslapiai","Отдельные фотостраницы"]) }
+    static func settings(_ l: String) -> String { CloudCustomWords.pick(l, ["PDF settings","PDF-asetukset","PDF-inställningar","PDF-innstillinger","PDF-indstillinger","PDF-i seaded","PDF iestatījumi","PDF nustatymai","Настройки PDF","PDF-Einstellungen"]) }
+    static func paper(_ l: String) -> String { CloudCustomWords.pick(l, ["Paper size","Paperikoko","Pappersstorlek","Papirstørrelse","Papirstørrelse","Paberi suurus","Papīra izmērs","Popieriaus dydis","Формат страницы","Papierformat"]) }
+    static func count(_ l: String) -> String { CloudCustomWords.pick(l, ["Photos per page","Kuvia sivulla","Foton per sida","Bilder per side","Fotos pr. side","Fotosid lehel","Foto lapā","Nuotraukos puslapyje","Фотографий на странице","Fotos pro Seite"]) }
+    static func quality(_ l: String) -> String { CloudCustomWords.pick(l, ["Photo quality","Kuvien laatu","Bildkvalitet","Bildekvalitet","Billedkvalitet","Fotode kvaliteet","Foto kvalitāte","Nuotraukų kokybė","Качество фотографий","Fotoqualität"]) }
+    static func preview(_ l: String) -> String { CloudCustomWords.pick(l, ["Preview PDF","PDF-esikatselu","Förhandsvisa PDF","Forhåndsvis PDF","Vis PDF","PDF-i eelvaade","PDF priekšskatījums","PDF peržiūra","Предпросмотр PDF","PDF-Vorschau"]) }
+    static func columns(_ l: String) -> String { CloudCustomWords.pick(l, ["Columns","Sarakkeet","Kolumner","Kolonner","Kolonner","Veerud","Kolonnas","Stulpeliai","Столбцы","Spalten"]) }
+    static func rows(_ l: String) -> String { CloudCustomWords.pick(l, ["Rows","Rivit","Rader","Rader","Rækker","Read","Rindas","Eilutės","Ряды","Zeilen"]) }
+    static func separate(_ l: String) -> String { CloudCustomWords.pick(l, ["Separate photo pages","Erilliset kuvasivut","Separata fotosidor","Separate bildesider","Separate fotosider","Eraldi fotolehed","Atsevišķas foto lapas","Atskiri nuotraukų puslapiai","Отдельные фотостраницы","Separate Fotoseiten"]) }
 }
