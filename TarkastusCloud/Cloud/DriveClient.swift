@@ -57,6 +57,51 @@ struct DriveClient {
         } while token != nil
         return items
     }
+    struct SharedFolder: Decodable {
+        let id: String
+        let name: String
+        let mimeType: String
+        let trashed: Bool?
+        let capabilities: Capabilities?
+        struct Capabilities: Decodable {
+            let canAddChildren: Bool?
+        }
+    }
+
+    // Only folders the user can actually add documents to are accepted.
+    func writableCompanyFolder(_ id: String) async throws -> SharedFolder {
+        guard id.range(of: "^[A-Za-z0-9_-]+$", options: .regularExpression) != nil,
+              id != "root" else { throw DriveError.invalidName }
+        let fields = [URLQueryItem(name: "fields", value: "id,name,mimeType,trashed,capabilities(canAddChildren)"),
+                      URLQueryItem(name: "supportsAllDrives", value: "true")]
+        let folder = try JSONDecoder().decode(SharedFolder.self,
+            from: await request(base + "/files/" + id, query: fields))
+        let root = try JSONDecoder().decode(SharedFolder.self,
+            from: await request(base + "/files/root", query: fields))
+        guard folder.id != root.id, folder.mimeType == "application/vnd.google-apps.folder",
+              folder.trashed != true, folder.capabilities?.canAddChildren == true else {
+            throw DriveError.invalidName
+        }
+        return folder
+    }
+
+    func sharedFolders() async throws -> [DriveItem] {
+        var items: [DriveItem] = []
+        var token: String?
+        repeat {
+            var query = [URLQueryItem(name: "q", value: "sharedWithMe and trashed = false and mimeType = 'application/vnd.google-apps.folder'"),
+                         URLQueryItem(name: "fields", value: "nextPageToken,files(id,name,mimeType,md5Checksum)"),
+                         URLQueryItem(name: "pageSize", value: "1000"),
+                         URLQueryItem(name: "supportsAllDrives", value: "true"),
+                         URLQueryItem(name: "includeItemsFromAllDrives", value: "true")]
+            if let token { query.append(.init(name: "pageToken", value: token)) }
+            let page = try JSONDecoder().decode(DrivePage.self, from: await request(base + "/files", query: query))
+            items += page.files
+            token = page.nextPageToken
+        } while token != nil
+        return items
+    }
+
     private struct FolderPrivacy: Decodable {
         let mimeType: String
         let ownedByMe: Bool?
