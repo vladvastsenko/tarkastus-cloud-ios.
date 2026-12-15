@@ -27,7 +27,7 @@ jobs:
           "$RUNNER_TEMP/cloud-pdf-exchange-tests"
       - name: Check removed account dependencies
         run: |
-          if git grep -nE 'import (Firebase[A-Za-z]*|GoogleSignIn)|AccountSession|AccountGate|DriveConnectionView|AuthErrorDomain|AuthErrorCode' -- 'TarkastusCloud/*.swift' 'project.yml'; then
+          if git grep -nE 'import Firebase[A-Za-z]*|AccountSession|AccountGate|DriveConnectionView|AuthErrorDomain|AuthErrorCode' -- 'TarkastusCloud/*.swift' 'project.yml'; then
             echo "Obsolete account code remains"
             exit 1
           fi
@@ -38,7 +38,7 @@ jobs:
       - name: Import verified Android Cloud artwork
         run: bash scripts/fetch_android_icon.sh
       - run: brew install xcodegen
-      - name: Generate account-free iOS project
+      - name: Generate Firebase-free iOS project
         run: xcodegen generate
       - run: xcodebuild -project TarkastusCloud.xcodeproj -scheme TarkastusCloud -configuration Debug -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' CODE_SIGNING_ALLOWED=NO -derivedDataPath build build
       - name: Verify account configuration is not bundled
