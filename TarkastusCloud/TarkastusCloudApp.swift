@@ -40,7 +40,7 @@ struct TarkastusCloudApp: App {
                                 GeneralDraftView(report: report)
                             } label: {
                                 VStack(alignment: .leading) {
-                                    Text(report.kind.title(language: appLanguage))
+                                    Text(report.title(language: appLanguage))
                                     Text(report.siteAddress.isEmpty ? report.createdAt : report.siteAddress).font(.caption)
                                 }
                             }
@@ -263,6 +263,17 @@ struct GeneralDraftView: View {
                 Text("Default").tag("")
                 ForEach(AppLanguage.allCases) { item in Text(item.name).tag(item.rawValue) }
             }
+            TextField(UniversalEditorLabel.title.text(appLanguage), text: Binding(
+                get: { report.documentTitle ?? "" },
+                set: { report.documentTitle = $0 }
+            ))
+            if report.kind == .freeform {
+                Toggle(UniversalEditorLabel.settings.text(appLanguage), isOn: Binding(
+                    get: { report.includesSharedSettings },
+                    set: { report.useSharedSettings = $0; report.settingsSnapshotCreated = false }
+                ))
+            }
+            if report.includesSharedSettings {
             Section("Asiakas ja kohde") {
                 Picker("Asiakas", selection: $report.customerId) {
                     Text("—").tag("")
@@ -299,8 +310,28 @@ struct GeneralDraftView: View {
             TextField("Kohde", text: $report.siteAddress)
             TextField("Tilaaja", text: $report.clientOrRepresentative)
             TextField("Kohteen nimi", text: $report.siteName)
-            TextField("Tarkastuksen tarkoitus", text: $report.purposeAndScope, axis: .vertical)
-            TextField("Yleiset havainnot", text: $report.generalObservations, axis: .vertical)
+            }
+            if report.kind != .freeform {
+                TextField("Tarkastuksen tarkoitus", text: $report.purposeAndScope, axis: .vertical)
+                TextField("Yleiset havainnot", text: $report.generalObservations, axis: .vertical)
+            }
+            Section(UniversalEditorLabel.fields.text(appLanguage)) {
+                TextField(UniversalEditorLabel.fieldHeading.text(appLanguage), text: Binding(
+                    get: { report.customFieldsTitle == "OMAT LISÄKENTÄT" ? "" : report.customFieldsTitle },
+                    set: { report.customFieldsTitle = $0 }
+                ))
+                ForEach($report.customFields, id: \.id) { $field in
+                    VStack(alignment: .leading) {
+                        TextField(UniversalEditorLabel.fieldName.text(appLanguage), text: $field.label)
+                        TextField(UniversalEditorLabel.fieldValue.text(appLanguage), text: $field.value, axis: .vertical)
+                        Button(UniversalEditorLabel.remove.text(appLanguage), role: .destructive) {
+                            let id = field.id
+                            report.customFields.removeAll { $0.id == id }
+                        }
+                    }
+                }
+                Button(UniversalEditorLabel.addField.text(appLanguage)) { report.customFields.append(CustomReportField()) }
+            }
             ForEach($report.observations, id: \.id) { $observation in
                 Section("Kirjaus") {
                     TextField("Tila / sijainti", text: $observation.location)
@@ -309,13 +340,19 @@ struct GeneralDraftView: View {
                     PhotoAttachmentView(paths: Binding(get: { observation.photos.map(\.filePath) }, set: { paths in
                         observation.photos = paths.map { path in observation.photos.first(where: { $0.filePath == path }) ?? GeneralReportPhoto(filePath: path) }
                     }))
+                    Button(UniversalEditorLabel.remove.text(appLanguage), role: .destructive) {
+                        let id = observation.id
+                        report.observations.removeAll { $0.id == id }
+                    }
                 }
             }
             Button("Lisää kohde") { report.observations.append(InspectionObservation()) }
-            TextField("Yhteenveto", text: $report.summary, axis: .vertical)
+            if report.kind != .freeform {
+                TextField("Yhteenveto", text: $report.summary, axis: .vertical)
+            }
             TextField("Tarkastuspäivä", text: $report.inspectionDate)
         }
-        .navigationTitle(report.kind.title(language: appLanguage))
+        .navigationTitle(report.title(language: appLanguage))
         .toolbar { Button("Tallenna") { applySettings(); _ = store.save(report) } }
         .safeAreaInset(edge: .top) {
             HStack {
@@ -341,11 +378,16 @@ struct GeneralDraftView: View {
             }.padding().frame(maxWidth: .infinity).background(.regularMaterial)
         }
         .onAppear {
-            if report.observations.isEmpty { report.observations.append(InspectionObservation()) }
+            if report.kind == .freeform || report.kind == .custom {
+                if report.customFields.isEmpty { report.customFields.append(CustomReportField()) }
+            } else if report.observations.isEmpty {
+                report.observations.append(InspectionObservation())
+            }
         }
     }
     private func applySettings() {
         if report.pdfLanguage.isEmpty { report.pdfLanguage = UserDefaults.standard.string(forKey: "defaultPDFLanguage") ?? "en" }
+        if !report.includesSharedSettings { return }
         guard !report.settingsSnapshotCreated else { return }
         let settings = store.archive.settings
         report.logoPath = settings.logoPath
