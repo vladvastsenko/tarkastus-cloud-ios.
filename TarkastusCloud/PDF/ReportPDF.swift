@@ -57,7 +57,7 @@ enum ReportPDF {
             field("Kohde", r.siteName); field("Osoite", r.siteAddress); field("Tilaaja", r.clientOrRepresentative)
             field("Tilaajan puhelin", r.clientPhone); field("Tilaajan sähköposti", r.clientEmail)
         }
-        if r.kind != .freeform {
+        if r.kind != .freeform && r.kind != .custom {
             field("Tarkastuksen tarkoitus", r.purposeAndScope); field("Yleiset havainnot", r.generalObservations)
         }
         let customFields = r.customFields.filter { filled($0.value) }
@@ -68,6 +68,52 @@ enum ReportPDF {
                 blocks.append(.text(filled(f.label) ? f.label + ": " + f.value : f.value, false))
             }
         }
+        for section in r.customSections ?? [] {
+            if filled(section.title) { blocks.append(.section(section.title)) }
+            for f in section.fields {
+                let label = f.label
+                switch f.kind {
+                case .heading:
+                    if filled(label) { blocks.append(.text(label, true)) }
+                case .photos:
+                    if !f.attachments.isEmpty {
+                        if filled(label) { blocks.append(.text(label, true)) }
+                        blocks.append(.photos(f.attachments, 4))
+                    }
+                case .signature:
+                    if !f.attachments.isEmpty {
+                        if filled(label) { blocks.append(.text(label, true)) }
+                        for path in f.attachments { blocks.append(.image(path)) }
+                    }
+                case .table:
+                    let rows = f.rows.filter { row in row.contains { filled($0) } }
+                    if !rows.isEmpty {
+                        if filled(label) { blocks.append(.text(label, true)) }
+                        blocks.append(.text(f.columns.joined(separator: "  |  "), true))
+                        for row in rows {
+                            let cells = Array((row + Array(repeating: "", count: f.columns.count)).prefix(f.columns.count))
+                            blocks.append(.text(cells.joined(separator: "  |  "), false))
+                        }
+                    }
+                default:
+                    if f.isFilled {
+                        let value: String
+                        if f.kind == .checkbox {
+                            value = f.value == "true" ? CloudCustomWords.yes(language) : CloudCustomWords.no(language)
+                        } else if f.kind == .dateTime, let date = ISO8601DateFormatter().date(from: f.value) {
+                            let formatter = DateFormatter()
+                            formatter.locale = Locale(identifier: language)
+                            formatter.dateStyle = .medium
+                            formatter.timeStyle = .short
+                            value = formatter.string(from: date)
+                        } else if f.kind == .multiple {
+                            value = f.value.components(separatedBy: .newlines).filter { f.options.contains($0) }.joined(separator: ", ")
+                        } else { value = f.value }
+                        blocks.append(.text(filled(label) ? label + ": " + value : value, false))
+                    }
+                }
+            }
+        }
         let observations = r.observations.filter { filled($0.location) || filled($0.description) || filled($0.recommendedAction) || !$0.photos.isEmpty }
         if !observations.isEmpty && r.kind != .freeform { blocks.append(.section(tr("TARKASTUSKOHTEET"))) }
         for o in observations {
@@ -75,7 +121,7 @@ enum ReportPDF {
             field("Kuvaus / tilanne", o.description); field("Toimenpiteet / lisätiedot", o.recommendedAction)
             blocks.append(.photos(o.photos.map { $0.annotatedPath.isEmpty ? $0.filePath : $0.annotatedPath }, 4))
         }
-        if r.kind != .freeform { field("Yhteenveto", r.summary) }
+        if r.kind != .freeform && r.kind != .custom { field("Yhteenveto", r.summary) }
         field("Tarkastuspäivä", r.inspectionDate)
         if r.includesSharedSettings {
             field("Tarkastaja", r.inspectorName); field("Sertifikaatti", r.inspectorCertificateNumber)
