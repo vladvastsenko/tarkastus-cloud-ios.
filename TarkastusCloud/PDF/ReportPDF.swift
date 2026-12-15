@@ -43,7 +43,9 @@ enum ReportPDF {
     }
     static func export(_ r: GeneralInspectionReport) throws -> URL {
         func tr(_ key: String) -> String { PDFTranslation.label(key, language: r.pdfLanguage.isEmpty ? (UserDefaults.standard.string(forKey: "defaultPDFLanguage") ?? "en") : r.pdfLanguage) }
-        var blocks: [Block] = [.image(r.logoPath), .text(r.headerText, false), .text(tr("TARKASTUSPÖYTÄKIRJA"), true)]
+        let language = r.pdfLanguage.isEmpty ? (UserDefaults.standard.string(forKey: "defaultPDFLanguage") ?? "en") : r.pdfLanguage
+        let title = r.kind.title(language: language)
+        var blocks: [Block] = [.image(r.logoPath), .text(r.headerText, false), .text(title.uppercased(with: Locale(identifier: language)), true)]
         func field(_ label: String, _ value: String) { if filled(value) { blocks.append(.text(tr(label) + ": " + value, false)) } }
         field("Asiakas", r.customerName); field("Y-tunnus", r.customerBusinessId)
         field("Kohde", r.siteName); field("Osoite", r.siteAddress); field("Tilaaja", r.clientOrRepresentative)
@@ -60,7 +62,7 @@ enum ReportPDF {
         field("Yhteenveto", r.summary); field("Tarkastuspäivä", r.inspectionDate); field("Tarkastaja", r.inspectorName)
         field("Sertifikaatti", r.inspectorCertificateNumber); field("Puhelin", r.inspectorPhone); field("Sähköposti", r.inspectorEmail)
         blocks.append(.image(r.signatureImagePath))
-        return try render(blocks, footer: r.footerText, missingPhoto: tr("Missing photo"), name: "tarkastuspöytäkirja_" + (r.siteAddress.isEmpty ? r.siteName : r.siteAddress))
+        return try render(blocks, footer: r.footerText, missingPhoto: tr("Missing photo"), name: (r.kind == .inspection ? "tarkastuspöytäkirja" : title) + "_" + (r.siteAddress.isEmpty ? r.siteName : r.siteAddress))
     }
     private static func render(_ blocks: [Block], footer: String, missingPhoto: String, name: String) throws -> URL {
         typealias Draw = () -> Void
