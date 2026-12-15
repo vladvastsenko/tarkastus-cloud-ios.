@@ -125,6 +125,12 @@ struct LanguageGate<Content: View>: View {
             "cs": ["Dobré ráno","Dobré odpoledne","Dobrý večer"],
             "sk": ["Dobré ráno","Dobré popoludnie","Dobrý večer"],
             "hu": ["Jó reggelt","Jó napot","Jó estét"],
+            "ro": ["Bună dimineața","Bună ziua","Bună seara"],
+            "bg": ["Добро утро","Добър ден","Добър вечер"],
+            "hr": ["Dobro jutro","Dobar dan","Dobra večer"],
+            "sl": ["Dobro jutro","Dober dan","Dober večer"],
+            "el": ["Καλημέρα","Καλό απόγευμα","Καλησπέρα"],
+            "uk": ["Доброго ранку","Добрий день","Добрий вечір"],
             "de": ["Guten Morgen","Guten Tag","Guten Abend"],
             "ru": ["Доброе утро","Добрый день","Добрый вечер"]
         ]
