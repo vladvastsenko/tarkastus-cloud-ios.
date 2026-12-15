@@ -42,27 +42,49 @@ enum ReportPDF {
         return try render(blocks, footer: r.footerText, missingPhoto: tr("Missing photo"), name: "valvontapoytakirja_" + (r.siteAddress.isEmpty ? r.siteName : r.siteAddress))
     }
     static func export(_ r: GeneralInspectionReport) throws -> URL {
-        func tr(_ key: String) -> String { PDFTranslation.label(key, language: r.pdfLanguage.isEmpty ? (UserDefaults.standard.string(forKey: "defaultPDFLanguage") ?? "en") : r.pdfLanguage) }
         let language = r.pdfLanguage.isEmpty ? (UserDefaults.standard.string(forKey: "defaultPDFLanguage") ?? "en") : r.pdfLanguage
-        let title = r.kind.title(language: language)
-        var blocks: [Block] = [.image(r.logoPath), .text(r.headerText, false), .text(title.uppercased(with: Locale(identifier: language)), true)]
+        func tr(_ key: String) -> String { PDFTranslation.label(key, language: language) }
+        let title = r.title(language: language)
+        var blocks: [Block] = []
+        if r.includesSharedSettings {
+            blocks.append(.image(r.logoPath))
+            blocks.append(.text(r.headerText, false))
+        }
+        blocks.append(.text(title, true))
         func field(_ label: String, _ value: String) { if filled(value) { blocks.append(.text(tr(label) + ": " + value, false)) } }
-        field("Asiakas", r.customerName); field("Y-tunnus", r.customerBusinessId)
-        field("Kohde", r.siteName); field("Osoite", r.siteAddress); field("Tilaaja", r.clientOrRepresentative)
-        field("Tilaajan puhelin", r.clientPhone); field("Tilaajan sähköposti", r.clientEmail)
-        field("Tarkastuksen tarkoitus", r.purposeAndScope); field("Yleiset havainnot", r.generalObservations)
-        for f in r.customFields where filled(f.value) { blocks.append(.text(f.label + ": " + f.value, false)) }
+        if r.includesSharedSettings {
+            field("Asiakas", r.customerName); field("Y-tunnus", r.customerBusinessId)
+            field("Kohde", r.siteName); field("Osoite", r.siteAddress); field("Tilaaja", r.clientOrRepresentative)
+            field("Tilaajan puhelin", r.clientPhone); field("Tilaajan sähköposti", r.clientEmail)
+        }
+        if r.kind != .freeform {
+            field("Tarkastuksen tarkoitus", r.purposeAndScope); field("Yleiset havainnot", r.generalObservations)
+        }
+        let customFields = r.customFields.filter { filled($0.value) }
+        if !customFields.isEmpty {
+            let heading = r.customFieldsTitle == "OMAT LISÄKENTÄT" ? UniversalEditorLabel.fields.text(language) : r.customFieldsTitle
+            if filled(heading) { blocks.append(.section(heading)) }
+            for f in customFields {
+                blocks.append(.text(filled(f.label) ? f.label + ": " + f.value : f.value, false))
+            }
+        }
         let observations = r.observations.filter { filled($0.location) || filled($0.description) || filled($0.recommendedAction) || !$0.photos.isEmpty }
-        if !observations.isEmpty { blocks.append(.section(tr("TARKASTUSKOHTEET"))) }
+        if !observations.isEmpty && r.kind != .freeform { blocks.append(.section(tr("TARKASTUSKOHTEET"))) }
         for o in observations {
             blocks.append(.text(o.location, true))
             field("Kuvaus / tilanne", o.description); field("Toimenpiteet / lisätiedot", o.recommendedAction)
             blocks.append(.photos(o.photos.map { $0.annotatedPath.isEmpty ? $0.filePath : $0.annotatedPath }, 4))
         }
-        field("Yhteenveto", r.summary); field("Tarkastuspäivä", r.inspectionDate); field("Tarkastaja", r.inspectorName)
-        field("Sertifikaatti", r.inspectorCertificateNumber); field("Puhelin", r.inspectorPhone); field("Sähköposti", r.inspectorEmail)
-        blocks.append(.image(r.signatureImagePath))
-        return try render(blocks, footer: r.footerText, missingPhoto: tr("Missing photo"), name: (r.kind == .inspection ? "tarkastuspöytäkirja" : title) + "_" + (r.siteAddress.isEmpty ? r.siteName : r.siteAddress))
+        if r.kind != .freeform { field("Yhteenveto", r.summary) }
+        field("Tarkastuspäivä", r.inspectionDate)
+        if r.includesSharedSettings {
+            field("Tarkastaja", r.inspectorName); field("Sertifikaatti", r.inspectorCertificateNumber)
+            field("Puhelin", r.inspectorPhone); field("Sähköposti", r.inspectorEmail)
+            blocks.append(.image(r.signatureImagePath))
+        }
+        let detail = r.includesSharedSettings ? (r.siteAddress.isEmpty ? r.siteName : r.siteAddress) : ""
+        let suffix = detail.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? "_" + String(r.id.prefix(8)) : "_" + detail
+        return try render(blocks, footer: r.includesSharedSettings ? r.footerText : "", missingPhoto: tr("Missing photo"), name: title + suffix)
     }
     private static func render(_ blocks: [Block], footer: String, missingPhoto: String, name: String) throws -> URL {
         typealias Draw = () -> Void
