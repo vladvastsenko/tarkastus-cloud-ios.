@@ -8,35 +8,35 @@ enum CloudFieldKind: String, Codable, CaseIterable, Identifiable {
     var id: String { rawValue }
     func title(_ language: String) -> String {
         switch self {
-        case .heading: return CloudCustomWords.pick(language, ["Heading","Otsikko","Rubrik","Overskrift","Overskrift","Pealkiri","Virsraksts","Antraštė","Заголовок"])
-        case .shortText: return CloudCustomWords.pick(language, ["Short text","Lyhyt teksti","Kort text","Kort tekst","Kort tekst","Lühike tekst","Īss teksts","Trumpas tekstas","Короткий текст"])
-        case .longText: return CloudCustomWords.pick(language, ["Long text","Pitkä teksti","Lång text","Lang tekst","Lang tekst","Pikk tekst","Garš teksts","Ilgas tekstas","Длинный текст"])
-        case .number: return CloudCustomWords.pick(language, ["Number","Luku","Tal","Tall","Tal","Arv","Skaitlis","Skaičius","Число"])
-        case .checkbox: return CloudCustomWords.pick(language, ["Checkbox","Valintaruutu","Kryssruta","Avkrysningsboks","Afkrydsningsfelt","Märkeruut","Izvēles rūtiņa","Žymimasis langelis","Флажок"])
-        case .single: return CloudCustomWords.pick(language, ["Single choice","Yksi valinta","Ett val","Ett valg","Ét valg","Üks valik","Viena izvēle","Vienas pasirinkimas","Один вариант"])
-        case .multiple: return CloudCustomWords.pick(language, ["Multiple choices","Monta valintaa","Flera val","Flere valg","Flere valg","Mitu valikut","Vairākas izvēles","Keli pasirinkimai","Несколько вариантов"])
-        case .dateTime: return CloudCustomWords.pick(language, ["Date and time","Päivä ja aika","Datum och tid","Dato og tid","Dato og tid","Kuupäev ja kellaaeg","Datums un laiks","Data ir laikas","Дата и время"])
-        case .table: return CloudCustomWords.pick(language, ["Table","Taulukko","Tabell","Tabell","Tabel","Tabel","Tabula","Lentelė","Таблица"])
-        case .photos: return CloudCustomWords.pick(language, ["Photos","Valokuvat","Foton","Bilder","Fotos","Fotod","Fotoattēli","Nuotraukos","Фотографии"])
-        case .signature: return CloudCustomWords.pick(language, ["Signature","Allekirjoitus","Underskrift","Signatur","Underskrift","Allkiri","Paraksts","Parašas","Подпись"])
+        case .heading: return CloudCustomWords.pick(language, ["Heading","Otsikko","Rubrik","Overskrift","Overskrift","Pealkiri","Virsraksts","Antraštė","Заголовок","Überschrift"])
+        case .shortText: return CloudCustomWords.pick(language, ["Short text","Lyhyt teksti","Kort text","Kort tekst","Kort tekst","Lühike tekst","Īss teksts","Trumpas tekstas","Короткий текст","Kurztext"])
+        case .longText: return CloudCustomWords.pick(language, ["Long text","Pitkä teksti","Lång text","Lang tekst","Lang tekst","Pikk tekst","Garš teksts","Ilgas tekstas","Длинный текст","Langtext"])
+        case .number: return CloudCustomWords.pick(language, ["Number","Luku","Tal","Tall","Tal","Arv","Skaitlis","Skaičius","Число","Zahl"])
+        case .checkbox: return CloudCustomWords.pick(language, ["Checkbox","Valintaruutu","Kryssruta","Avkrysningsboks","Afkrydsningsfelt","Märkeruut","Izvēles rūtiņa","Žymimasis langelis","Флажок","Kontrollkästchen"])
+        case .single: return CloudCustomWords.pick(language, ["Single choice","Yksi valinta","Ett val","Ett valg","Ét valg","Üks valik","Viena izvēle","Vienas pasirinkimas","Один вариант","Einfachauswahl"])
+        case .multiple: return CloudCustomWords.pick(language, ["Multiple choices","Monta valintaa","Flera val","Flere valg","Flere valg","Mitu valikut","Vairākas izvēles","Keli pasirinkimai","Несколько вариантов","Mehrfachauswahl"])
+        case .dateTime: return CloudCustomWords.pick(language, ["Date and time","Päivä ja aika","Datum och tid","Dato og tid","Dato og tid","Kuupäev ja kellaaeg","Datums un laiks","Data ir laikas","Дата и время","Datum und Uhrzeit"])
+        case .table: return CloudCustomWords.pick(language, ["Table","Taulukko","Tabell","Tabell","Tabel","Tabel","Tabula","Lentelė","Таблица","Tabelle"])
+        case .photos: return CloudCustomWords.pick(language, ["Photos","Valokuvat","Foton","Bilder","Fotos","Fotod","Fotoattēli","Nuotraukos","Фотографии","Fotos"])
+        case .signature: return CloudCustomWords.pick(language, ["Signature","Allekirjoitus","Underskrift","Signatur","Underskrift","Allkiri","Paraksts","Parašas","Подпись","Unterschrift"])
         }
     }
 }
 
 enum CloudCustomWords {
     static func pick(_ language: String, _ words: [String]) -> String {
-        let codes = ["en","fi","sv","nb","da","et","lv","lt","ru"]
+        let codes = ["en","fi","sv","nb","da","et","lv","lt","ru","de"]
         return words[codes.firstIndex(of: String(language.split(separator: "-").first ?? "en")) ?? 0]
     }
-    static func section(_ l: String) -> String { pick(l, ["Section","Osio","Avsnitt","Seksjon","Afsnit","Jaotis","Sadaļa","Skyrius","Раздел"]) }
-    static func addSection(_ l: String) -> String { pick(l, ["Add section","Lisää osio","Lägg till avsnitt","Legg til seksjon","Tilføj afsnit","Lisa jaotis","Pievienot sadaļu","Pridėti skyrių","Добавить раздел"]) }
-    static func design(_ l: String) -> String { pick(l, ["Edit structure","Muokkaa rakennetta","Redigera struktur","Rediger struktur","Rediger struktur","Muuda struktuuri","Rediģēt struktūru","Keisti struktūrą","Редактировать структуру"]) }
-    static func required(_ l: String) -> String { pick(l, ["Required","Pakollinen","Obligatoriskt","Obligatorisk","Påkrævet","Kohustuslik","Obligāts","Privalomas","Обязательное поле"]) }
-    static func missing(_ l: String) -> String { pick(l, ["Fill all required fields before creating the PDF.","Täytä pakolliset kentät ennen PDF:n luontia.","Fyll i obligatoriska fält innan PDF skapas.","Fyll ut obligatoriske felt før PDF opprettes.","Udfyld obligatoriske felter før PDF oprettes.","Täida kohustuslikud väljad enne PDF-i loomist.","Aizpildiet obligātos laukus pirms PDF izveides.","Užpildykite privalomus laukus prieš kurdami PDF.","Заполните обязательные поля перед созданием PDF."]) }
-    static func options(_ l: String) -> String { pick(l, ["Options or columns (one per line)","Vaihtoehdot tai sarakkeet (yksi rivillä)","Alternativ eller kolumner (en per rad)","Alternativer eller kolonner (én per linje)","Valg eller kolonner (ét pr. linje)","Valikud või veerud (üks real)","Varianti vai kolonnas (pa vienai rindā)","Variantai arba stulpeliai (po vieną eilutėje)","Варианты или столбцы (по одному на строку)"]) }
-    static func addRow(_ l: String) -> String { pick(l, ["Add row","Lisää rivi","Lägg till rad","Legg til rad","Tilføj række","Lisa rida","Pievienot rindu","Pridėti eilutę","Добавить строку"]) }
-    static func yes(_ l: String) -> String { pick(l, ["Yes","Kyllä","Ja","Ja","Ja","Jah","Jā","Taip","Да"]) }
-    static func no(_ l: String) -> String { pick(l, ["No","Ei","Nej","Nei","Nej","Ei","Nē","Ne","Нет"]) }
+    static func section(_ l: String) -> String { pick(l, ["Section","Osio","Avsnitt","Seksjon","Afsnit","Jaotis","Sadaļa","Skyrius","Раздел","Abschnitt"]) }
+    static func addSection(_ l: String) -> String { pick(l, ["Add section","Lisää osio","Lägg till avsnitt","Legg til seksjon","Tilføj afsnit","Lisa jaotis","Pievienot sadaļu","Pridėti skyrių","Добавить раздел","Abschnitt hinzufügen"]) }
+    static func design(_ l: String) -> String { pick(l, ["Edit structure","Muokkaa rakennetta","Redigera struktur","Rediger struktur","Rediger struktur","Muuda struktuuri","Rediģēt struktūru","Keisti struktūrą","Редактировать структуру","Struktur bearbeiten"]) }
+    static func required(_ l: String) -> String { pick(l, ["Required","Pakollinen","Obligatoriskt","Obligatorisk","Påkrævet","Kohustuslik","Obligāts","Privalomas","Обязательное поле","Pflichtfeld"]) }
+    static func missing(_ l: String) -> String { pick(l, ["Fill all required fields before creating the PDF.","Täytä pakolliset kentät ennen PDF:n luontia.","Fyll i obligatoriska fält innan PDF skapas.","Fyll ut obligatoriske felt før PDF opprettes.","Udfyld obligatoriske felter før PDF oprettes.","Täida kohustuslikud väljad enne PDF-i loomist.","Aizpildiet obligātos laukus pirms PDF izveides.","Užpildykite privalomus laukus prieš kurdami PDF.","Заполните обязательные поля перед созданием PDF.","Füllen Sie vor dem Erstellen der PDF-Datei alle Pflichtfelder aus."]) }
+    static func options(_ l: String) -> String { pick(l, ["Options or columns (one per line)","Vaihtoehdot tai sarakkeet (yksi rivillä)","Alternativ eller kolumner (en per rad)","Alternativer eller kolonner (én per linje)","Valg eller kolonner (ét pr. linje)","Valikud või veerud (üks real)","Varianti vai kolonnas (pa vienai rindā)","Variantai arba stulpeliai (po vieną eilutėje)","Варианты или столбцы (по одному на строку)","Optionen oder Spalten (eine pro Zeile)"]) }
+    static func addRow(_ l: String) -> String { pick(l, ["Add row","Lisää rivi","Lägg till rad","Legg til rad","Tilføj række","Lisa rida","Pievienot rindu","Pridėti eilutę","Добавить строку","Zeile hinzufügen"]) }
+    static func yes(_ l: String) -> String { pick(l, ["Yes","Kyllä","Ja","Ja","Ja","Jah","Jā","Taip","Да","Ja"]) }
+    static func no(_ l: String) -> String { pick(l, ["No","Ei","Nej","Nei","Nej","Ei","Nē","Ne","Нет","Nein"]) }
 }
 
 struct CloudCustomField: Codable, Equatable, Identifiable {
