@@ -6,6 +6,7 @@ struct TarkastusCloudApp: App {
     @StateObject private var store = LocalReportStore()
     @StateObject private var premium = CloudPremium()
     @StateObject private var network = CloudNetwork()
+    @StateObject private var ads = CloudAds()
     @Environment(\.scenePhase) private var scenePhase
     @AppStorage("appLanguage") private var appLanguage = "en"
     var body: some Scene {
@@ -27,6 +28,16 @@ struct TarkastusCloudApp: App {
                         }
                     }.padding(24).padding(.top, 32)
                 }
+                .safeAreaInset(edge: .bottom) {
+                    if CloudAds.allowed(premium, network) && ads.ready {
+                        CloudTestBanner().frame(width: 320, height: 50)
+                            .frame(maxWidth: .infinity)
+                    }
+                }
+                .task(id: CloudAds.allowed(premium, network)) {
+                    await ads.prepare(premium: premium, network: network)
+                }
+                .onAppear { ads.showPending(premium: premium, network: network) }
                 .toolbar {
                     ToolbarItem(placement: .navigationBarLeading) {
                         NavigationLink {
@@ -84,6 +95,7 @@ struct TarkastusCloudApp: App {
             }
             }
             }
+            .environmentObject(ads)
             .environmentObject(network)
             .environmentObject(premium)
             .task { await premium.start() }
@@ -286,6 +298,9 @@ struct ReportDraftView: View {
 }
 
 struct GeneralDraftView: View {
+    @EnvironmentObject private var ads: CloudAds
+    @EnvironmentObject private var premium: CloudPremium
+    @EnvironmentObject private var network: CloudNetwork
     @EnvironmentObject private var store: LocalReportStore
     @AppStorage("appLanguage") private var appLanguage = "en"
     @State private var exported: URL?
@@ -468,7 +483,11 @@ struct GeneralDraftView: View {
                     }
                     applySettings()
                     guard store.save(report) else { return }
-                    do { exported = try ReportPDF.export(report); exportedReport = report }
+                    do {
+                        exported = try ReportPDF.export(report)
+                        exportedReport = report
+                        ads.recordExport(premium: premium, network: network)
+                    }
                     catch { store.errorMessage = AppMessage.error(error, fallback: "Local file operation failed.") }
                 }
                 if let exported, exportedReport == report { ShareLink(item: exported) { Label("Jaa PDF", systemImage: "square.and.arrow.up") } }
