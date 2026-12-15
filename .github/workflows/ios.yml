@@ -21,6 +21,10 @@ jobs:
         run: |
           swiftc TarkastusCloud/Models/CloudCustomReport.swift TarkastusCloud/Models/CloudTemplateExchange.swift TarkastusCloud/Models/CloudPDFOptions.swift TarkastusCloud/Models/CloudPlan.swift tests/CloudTemplateExchangeTests.swift -o "$RUNNER_TEMP/cloud-template-tests"
           "$RUNNER_TEMP/cloud-template-tests"
+      - name: Test shared PDF exchange policy
+        run: |
+          swiftc TarkastusCloud/Cloud/CloudPDFExchangePolicy.swift tests/CloudPDFExchangeTests.swift -o "$RUNNER_TEMP/cloud-pdf-exchange-tests"
+          "$RUNNER_TEMP/cloud-pdf-exchange-tests"
       - name: Check removed account dependencies
         run: |
           if git grep -nE 'import (Firebase[A-Za-z]*|GoogleSignIn)|AccountSession|AccountGate|DriveConnectionView|AuthErrorDomain|AuthErrorCode' -- 'TarkastusCloud/*.swift' 'project.yml'; then
