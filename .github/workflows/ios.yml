@@ -35,6 +35,8 @@ jobs:
           test ! -f scripts/configure_ios.py
       - name: Validate localization
         run: python3 scripts/check_localization.py
+      - name: Validate additional locale drafts
+        run: python3 scripts/check_staged_localization.py
       - name: Import verified Android Cloud artwork
         run: bash scripts/fetch_android_icon.sh
       - run: brew install xcodegen
