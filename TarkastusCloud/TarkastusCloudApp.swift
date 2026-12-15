@@ -256,6 +256,7 @@ struct GeneralDraftView: View {
     @EnvironmentObject private var store: LocalReportStore
     @AppStorage("appLanguage") private var appLanguage = "en"
     @State private var exported: URL?
+    @State private var previewItem: CloudPDFPreviewItem?
     @State private var templateName = ""
     @State var report: GeneralInspectionReport
     var body: some View {
@@ -263,6 +264,16 @@ struct GeneralDraftView: View {
             Picker("PDF language", selection: $report.pdfLanguage) {
                 Text("Default").tag("")
                 ForEach(AppLanguage.allCases) { item in Text(item.name).tag(item.rawValue) }
+            }
+            Picker(CloudPDFWords.paper(appLanguage), selection: Binding(
+                get: { report.resolvedPaper.rawValue }, set: { report.pdfPaper = $0 }
+            )) {
+                ForEach(CloudPDFPaper.allCases) { Text($0.rawValue).tag($0.rawValue) }
+            }
+            Picker(CloudPDFWords.count(appLanguage), selection: Binding(
+                get: { report.resolvedPhotoCount }, set: { report.pdfPhotosPerPage = $0 }
+            )) {
+                ForEach(CloudPDFOptions.photoCounts, id: \.self) { Text(String($0)).tag($0) }
             }
             TextField(UniversalEditorLabel.title.text(appLanguage), text: Binding(
                 get: { report.documentTitle ?? "" },
@@ -391,6 +402,15 @@ struct GeneralDraftView: View {
         }
         .safeAreaInset(edge: .bottom) {
             HStack {
+                Button(CloudPDFWords.preview(appLanguage)) {
+                    guard report.customRequiredFieldsFilled else {
+                        store.errorMessage = CloudCustomWords.missing(appLanguage)
+                        return
+                    }
+                    applySettings()
+                    do { previewItem = CloudPDFPreviewItem(url: try ReportPDF.export(report, preview: true)) }
+                    catch { store.errorMessage = AppMessage.error(error, fallback: "Local file operation failed.") }
+                }
                 Button("Luo PDF") {
                     guard report.customRequiredFieldsFilled else {
                         store.errorMessage = CloudCustomWords.missing(appLanguage)
@@ -404,6 +424,8 @@ struct GeneralDraftView: View {
                 if let exported { ShareLink(item: exported) { Label("Jaa PDF", systemImage: "square.and.arrow.up") } }
             }.padding().frame(maxWidth: .infinity).background(.regularMaterial)
         }
+        .sheet(item: $previewItem) { item in CloudPDFPreview(url: item.url, language: appLanguage) }
+        .onChange(of: report) { _ in exported = nil }
         .onAppear {
             if report.kind == .custom {
                 if report.customSections == nil {
@@ -418,6 +440,8 @@ struct GeneralDraftView: View {
     }
     private func applySettings() {
         if report.pdfLanguage.isEmpty { report.pdfLanguage = UserDefaults.standard.string(forKey: "defaultPDFLanguage") ?? "en" }
+        if report.pdfPaper == nil { report.pdfPaper = report.resolvedPaper.rawValue }
+        if report.pdfPhotosPerPage == nil { report.pdfPhotosPerPage = report.resolvedPhotoCount }
         if !report.includesSharedSettings { return }
         guard !report.settingsSnapshotCreated else { return }
         let settings = store.archive.settings
