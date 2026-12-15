@@ -267,7 +267,7 @@ struct GeneralDraftView: View {
                 get: { report.documentTitle ?? "" },
                 set: { report.documentTitle = $0 }
             ))
-            if report.kind == .freeform {
+            if report.kind == .freeform || report.kind == .custom {
                 Toggle(UniversalEditorLabel.settings.text(appLanguage), isOn: Binding(
                     get: { report.includesSharedSettings },
                     set: { report.useSharedSettings = $0; report.settingsSnapshotCreated = false }
@@ -311,10 +311,17 @@ struct GeneralDraftView: View {
             TextField("Tilaaja", text: $report.clientOrRepresentative)
             TextField("Kohteen nimi", text: $report.siteName)
             }
-            if report.kind != .freeform {
+            if report.kind != .freeform && report.kind != .custom {
                 TextField("Tarkastuksen tarkoitus", text: $report.purposeAndScope, axis: .vertical)
                 TextField("Yleiset havainnot", text: $report.generalObservations, axis: .vertical)
             }
+            if report.kind == .custom {
+                CloudCustomSectionsEditor(sections: Binding(
+                    get: { report.customSections ?? [] },
+                    set: { report.customSections = $0 }
+                ), language: appLanguage)
+            }
+            if report.kind != .custom || !report.customFields.isEmpty {
             Section(UniversalEditorLabel.fields.text(appLanguage)) {
                 TextField(UniversalEditorLabel.fieldHeading.text(appLanguage), text: Binding(
                     get: { report.customFieldsTitle == "OMAT LISÄKENTÄT" ? "" : report.customFieldsTitle },
@@ -332,6 +339,8 @@ struct GeneralDraftView: View {
                 }
                 Button(UniversalEditorLabel.addField.text(appLanguage)) { report.customFields.append(CustomReportField()) }
             }
+            }
+            if report.kind != .custom || !report.observations.isEmpty {
             ForEach($report.observations, id: \.id) { $observation in
                 Section("Kirjaus") {
                     TextField("Tila / sijainti", text: $observation.location)
@@ -347,7 +356,8 @@ struct GeneralDraftView: View {
                 }
             }
             Button("Lisää kohde") { report.observations.append(InspectionObservation()) }
-            if report.kind != .freeform {
+            }
+            if report.kind != .freeform && report.kind != .custom {
                 TextField("Yhteenveto", text: $report.summary, axis: .vertical)
             }
             TextField("Tarkastuspäivä", text: $report.inspectionDate)
@@ -362,6 +372,18 @@ struct GeneralDraftView: View {
                     var template = report
                     template.id = UUID().uuidString.lowercased()
                     template.templateName = templateName.trimmingCharacters(in: .whitespacesAndNewlines)
+                    if template.kind == .custom {
+                        template.customSections = template.customSections?.map { section in
+                            var clean = section
+                            clean.fields = section.fields.map { field in
+                                var copy = field
+                                copy.attachments = []
+                                copy.rows = []
+                                return copy
+                            }
+                            return clean
+                        }
+                    }
                     if store.save(template) { templateName = "" }
                 }.disabled(templateName.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
             }.padding().background(.regularMaterial)
@@ -369,6 +391,10 @@ struct GeneralDraftView: View {
         .safeAreaInset(edge: .bottom) {
             HStack {
                 Button("Luo PDF") {
+                    guard report.customRequiredFieldsFilled else {
+                        store.errorMessage = CloudCustomWords.missing(appLanguage)
+                        return
+                    }
                     applySettings()
                     guard store.save(report) else { return }
                     do { exported = try ReportPDF.export(report) }
@@ -378,7 +404,11 @@ struct GeneralDraftView: View {
             }.padding().frame(maxWidth: .infinity).background(.regularMaterial)
         }
         .onAppear {
-            if report.kind == .freeform || report.kind == .custom {
+            if report.kind == .custom {
+                if report.customSections == nil {
+                    report.customSections = [CloudCustomSection(fields: [CloudCustomField()])]
+                }
+            } else if report.kind == .freeform {
                 if report.customFields.isEmpty { report.customFields.append(CustomReportField()) }
             } else if report.observations.isEmpty {
                 report.observations.append(InspectionObservation())
@@ -421,6 +451,16 @@ private func newDraft(_ template: GeneralInspectionReport) -> GeneralInspectionR
     report.templateName = ""
     report.createdAt = ReportDate.today
     report.inspectionDate = ReportDate.today
+    report.customSections = report.customSections?.map { section in
+        var clean = section
+        clean.fields = section.fields.map { field in
+            var copy = field
+            copy.attachments = []
+            copy.rows = []
+            return copy
+        }
+        return clean
+    }
     report.observations = report.observations.map { observation in
         var copy = observation
         copy.id = UUID().uuidString.lowercased()
