@@ -52,6 +52,9 @@ struct TarkastusCloudApp: App {
                             }
                         }
                     }
+                    NavigationLink { CloudCollectionView(language: appLanguage) } label: {
+                        Label(CloudCollectionWords.title(appLanguage), systemImage: "doc.on.doc")
+                    }
                     Section("Tallennetut") {
                         ForEach(store.archive.general.filter { $0.templateName.isEmpty && matches($0) }, id: \.id) { report in
                             NavigationLink {
