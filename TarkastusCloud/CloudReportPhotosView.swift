@@ -10,7 +10,7 @@ struct CloudReportPhotosView: View {
             set: { paths in
                 photos = paths.map { path in photos.first(where: { $0.filePath == path }) ?? GeneralReportPhoto(filePath: path) }
             }
-        ))
+        ), showThumbnails: false)
         ForEach($photos, id: \.id) { $photo in
             VStack(alignment: .leading) {
                 if !photo.annotatedPath.isEmpty, let image = PhotoFiles.image(photo.annotatedPath) {
@@ -33,6 +33,10 @@ struct CloudReportPhotosView: View {
                     if !photo.annotatedPath.isEmpty {
                         Button(CloudMediaWords.original(language)) { photo.annotatedPath = "" }
                     }
+                    Button(role: .destructive) {
+                        let id = photo.id
+                        photos.removeAll { $0.id == id }
+                    } label: { Image(systemName: "trash") }.accessibilityLabel(Text("Remove photo"))
                 }.buttonStyle(.borderless)
             }
         }
