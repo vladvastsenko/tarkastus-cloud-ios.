@@ -11,10 +11,10 @@ struct CloudTemplateTransferView: View {
         store.archive.general.filter { $0.kind == .custom && !$0.templateName.isEmpty && $0.customSections != nil }
     }
     private var importLabel: String {
-        CloudCustomWords.pick(language, ["Import templates","Tuo mallipohjat","Importera mallar","Importer maler","Importér skabeloner","Impordi mallid","Importēt veidnes","Importuoti šablonus","Импорт шаблонов","Vorlagen importieren"])
+        CloudCustomWords.pick(language, ["Import templates","Tuo mallipohjat","Importera mallar","Importer maler","Importér skabeloner","Impordi mallid","Importēt veidnes","Importuoti šablonus","Импорт шаблонов","Vorlagen importieren","Importer des modèles","Importar plantillas"])
     }
     private var exportLabel: String {
-        CloudCustomWords.pick(language, ["Export templates","Vie mallipohjat","Exportera mallar","Eksporter maler","Eksportér skabeloner","Ekspordi mallid","Eksportēt veidnes","Eksportuoti šablonus","Экспорт шаблонов","Vorlagen exportieren"])
+        CloudCustomWords.pick(language, ["Export templates","Vie mallipohjat","Exportera mallar","Eksporter maler","Eksportér skabeloner","Ekspordi mallid","Eksportēt veidnes","Eksportuoti šablonus","Экспорт шаблонов","Vorlagen exportieren","Exporter les modèles","Exportar plantillas"])
     }
     var body: some View {
         Button(importLabel) { importing = true }
