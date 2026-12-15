@@ -36,8 +36,8 @@ struct TarkastusCloudApp: App {
                 }
                 .task(id: CloudAds.allowed(premium, network)) {
                     await ads.prepare(premium: premium, network: network)
+                    await ads.showPending(premium: premium, network: network)
                 }
-                .onAppear { ads.showPending(premium: premium, network: network) }
                 .toolbar {
                     ToolbarItem(placement: .navigationBarLeading) {
                         NavigationLink {
