@@ -5,12 +5,14 @@ import GoogleSignIn
 struct TarkastusCloudApp: App {
     @StateObject private var store = LocalReportStore()
     @StateObject private var premium = CloudPremium()
+    @StateObject private var network = CloudNetwork()
     @Environment(\.scenePhase) private var scenePhase
     @AppStorage("appLanguage") private var appLanguage = "en"
     var body: some Scene {
         WindowGroup {
             LanguageGate(personalName: store.archive.settings.inspectorName) {
             BiometricGate {
+            CloudNetworkGate {
             NavigationStack {
                 ScrollView {
                     VStack(alignment: .leading, spacing: 24) {
@@ -64,7 +66,16 @@ struct TarkastusCloudApp: App {
                     }
                 }
                 .tint(CloudBrand.accent)
-                .toolbar { NavigationLink(destination: SettingsView(settings: store.archive.settings)) { Image(systemName: "gearshape") } }
+                .toolbar {
+                    ToolbarItemGroup(placement: .navigationBarTrailing) {
+                        NavigationLink { CloudPremiumView() } label: {
+                            Image(systemName: premium.hasPremium ? "crown.fill" : "crown")
+                                .foregroundStyle(premium.hasPremium ? Color.orange : Color.secondary)
+                                .accessibilityLabel(Text(verbatim: premium.hasPremium ? "Premium" : "Free"))
+                        }
+                        NavigationLink(destination: SettingsView(settings: store.archive.settings)) { Image(systemName: "gearshape") }
+                    }
+                }
                 .environmentObject(store)
                 .alert("Error", isPresented: Binding(get: { store.errorMessage != nil }, set: { if !$0 { store.errorMessage = nil } })) {
                     Button("OK") { store.errorMessage = nil }
@@ -72,6 +83,8 @@ struct TarkastusCloudApp: App {
             }
             }
             }
+            }
+            .environmentObject(network)
             .environmentObject(premium)
             .task { await premium.start() }
             .onChange(of: scenePhase) { phase in
