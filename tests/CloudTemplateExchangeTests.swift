@@ -41,6 +41,12 @@ struct CloudTemplateExchangeTests {
         precondition(CloudPDFOptions.grid(0).rows == 2)
         precondition(abs(CloudPDFPaper.a4.bounds.width - 595.28) < 0.01)
         precondition(abs(CloudPDFPaper.a3.bounds.height - 1190.55) < 0.01)
-        print("Cloud template exchange and PDF option tests passed")
+        let pin = CloudPlanPin(pageID: "page", x: 0.25, y: 0.8)
+        precondition(pin.valid)
+        precondition(!CloudPlanPin(pageID: "page", x: -0.01, y: 0.8).valid)
+        precondition(!CloudPlanPin(pageID: "page", x: .infinity, y: 0.5).valid)
+        let pinRoundTrip = try JSONDecoder().decode(CloudPlanPin.self, from: JSONEncoder().encode(pin))
+        precondition(pinRoundTrip == pin)
+        print("Cloud template exchange, PDF option and plan pin tests passed")
     }
 }
