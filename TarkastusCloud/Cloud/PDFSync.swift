@@ -71,9 +71,11 @@ enum PDFSync {
                     guard let localData else { throw DriveError.invalidResponse }
                     let current = try await client.children(of: remoteID)
                     guard !current.contains(where: { $0.name == name }) else { throw DriveError.ambiguousName }
-                    let id = try await client.upload(name: name, parent: remoteID, data: localData, mimeType: "application/pdf")
+                    let pending = "tarkastus-pending-" + UUID().uuidString.lowercased() + ".pdf"
+                    let id = try await client.upload(name: pending, parent: remoteID, data: localData, mimeType: "application/pdf")
                     let verified = try await client.download(id: id)
                     guard SyncPolicy.hash(verified) == SyncPolicy.hash(localData) else { throw DriveError.invalidResponse }
+                    try await client.publishStagedPDF(id: id, parent: remoteID, pendingName: pending, finalName: name)
                     uploaded += 1
                 case .download:
                     guard let remoteData, !fm.fileExists(atPath: url.path) else { throw DriveError.ambiguousName }
