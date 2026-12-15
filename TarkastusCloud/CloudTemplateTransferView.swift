@@ -11,10 +11,10 @@ struct CloudTemplateTransferView: View {
         store.archive.general.filter { $0.kind == .custom && !$0.templateName.isEmpty && $0.customSections != nil }
     }
     private var importLabel: String {
-        CloudCustomWords.pick(language, ["Import templates","Tuo mallipohjat","Importera mallar","Importer maler","Importér skabeloner","Impordi mallid","Importēt veidnes","Importuoti šablonus","Импорт шаблонов","Vorlagen importieren","Importer des modèles","Importar plantillas","Importa modelli","Importuj szablony","Sjablonen importeren","Importar modelos","Importovat šablony","Importovať šablóny","Sablonok importálása"])
+        CloudCustomWords.pick(language, ["Import templates","Tuo mallipohjat","Importera mallar","Importer maler","Importér skabeloner","Impordi mallid","Importēt veidnes","Importuoti šablonus","Импорт шаблонов","Vorlagen importieren","Importer des modèles","Importar plantillas","Importa modelli","Importuj szablony","Sjablonen importeren","Importar modelos","Importovat šablony","Importovať šablóny","Sablonok importálása","Importă șabloane","Импортирай шаблони","Uvezi predloške","Uvozi predloge","Εισαγωγή προτύπων","Імпортувати шаблони"])
     }
     private var exportLabel: String {
-        CloudCustomWords.pick(language, ["Export templates","Vie mallipohjat","Exportera mallar","Eksporter maler","Eksportér skabeloner","Ekspordi mallid","Eksportēt veidnes","Eksportuoti šablonus","Экспорт шаблонов","Vorlagen exportieren","Exporter les modèles","Exportar plantillas","Esporta modelli","Eksportuj szablony","Sjablonen exporteren","Exportar modelos","Exportovat šablony","Exportovať šablóny","Sablonok exportálása"])
+        CloudCustomWords.pick(language, ["Export templates","Vie mallipohjat","Exportera mallar","Eksporter maler","Eksportér skabeloner","Ekspordi mallid","Eksportēt veidnes","Eksportuoti šablonus","Экспорт шаблонов","Vorlagen exportieren","Exporter les modèles","Exportar plantillas","Esporta modelli","Eksportuj szablony","Sjablonen exporteren","Exportar modelos","Exportovat šablony","Exportovať šablóny","Sablonok exportálása","Exportă șabloane","Експортирай шаблони","Izvezi predloške","Izvozi predloge","Εξαγωγή προτύπων","Експортувати шаблони"])
     }
     var body: some View {
         Button(importLabel) { importing = true }
