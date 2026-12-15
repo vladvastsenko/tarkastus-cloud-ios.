@@ -3,6 +3,7 @@ import SwiftUI
 @main
 struct TarkastusCloudApp: App {
     @StateObject private var store = LocalReportStore()
+    @AppStorage("appLanguage") private var appLanguage = "en"
     var body: some Scene {
         WindowGroup {
             LanguageGate {
@@ -11,9 +12,14 @@ struct TarkastusCloudApp: App {
                 ScrollView {
                     VStack(alignment: .leading, spacing: 24) {
                         Text("Choose the type of report to create.").font(.title3)
-                        NavigationLink { GeneralDraftView(report: GeneralInspectionReport()) } label: {
-                            Text("Tarkastuspöytäkirja").frame(maxWidth: .infinity).padding(.vertical, 10)
-                        }.buttonStyle(.borderedProminent)
+                        ForEach(UniversalReportType.allCases) { type in
+                            NavigationLink {
+                                GeneralDraftView(report: GeneralInspectionReport(reportType: type.rawValue))
+                            } label: {
+                                Text(type.title(language: appLanguage))
+                                    .frame(maxWidth: .infinity).padding(.vertical, 10)
+                            }.buttonStyle(.borderedProminent)
+                        }
                     }.padding(24).padding(.top, 32)
                 }
                 .toolbar {
@@ -30,7 +36,14 @@ struct TarkastusCloudApp: App {
                     }
                     Section("Tallennetut") {
                         ForEach(store.archive.general.filter { $0.templateName.isEmpty }, id: \.id) { report in
-                            NavigationLink(report.siteAddress.isEmpty ? report.createdAt : report.siteAddress) { GeneralDraftView(report: report) }
+                            NavigationLink {
+                                GeneralDraftView(report: report)
+                            } label: {
+                                VStack(alignment: .leading) {
+                                    Text(report.kind.title(language: appLanguage))
+                                    Text(report.siteAddress.isEmpty ? report.createdAt : report.siteAddress).font(.caption)
+                                }
+                            }
                         }
                     }
 
@@ -240,6 +253,7 @@ struct ReportDraftView: View {
 
 struct GeneralDraftView: View {
     @EnvironmentObject private var store: LocalReportStore
+    @AppStorage("appLanguage") private var appLanguage = "en"
     @State private var exported: URL?
     @State private var templateName = ""
     @State var report: GeneralInspectionReport
@@ -301,7 +315,7 @@ struct GeneralDraftView: View {
             TextField("Yhteenveto", text: $report.summary, axis: .vertical)
             TextField("Tarkastuspäivä", text: $report.inspectionDate)
         }
-        .navigationTitle("Tarkastuspöytäkirja")
+        .navigationTitle(report.kind.title(language: appLanguage))
         .toolbar { Button("Tallenna") { applySettings(); _ = store.save(report) } }
         .safeAreaInset(edge: .top) {
             HStack {
