@@ -52,11 +52,28 @@ struct PDFArchiveView: View {
 }
 struct PDFPreview: UIViewRepresentable {
     let url: URL
+    final class Coordinator {
+        var url: URL?
+    }
+    func makeCoordinator() -> Coordinator { Coordinator() }
     func makeUIView(context: Context) -> PDFView {
         let view = PDFView()
-        view.autoScales = true
-        view.document = PDFDocument(url: url)
+        view.displayMode = .singlePageContinuous
+        view.displayDirection = .vertical
+        view.maxScaleFactor = 8
+        load(view, context: context)
         return view
     }
-    func updateUIView(_ view: PDFView, context: Context) {}
+    func updateUIView(_ view: PDFView, context: Context) {
+        if context.coordinator.url != url { load(view, context: context) }
+    }
+    private func load(_ view: PDFView, context: Context) {
+        context.coordinator.url = url
+        if let document = PDFDocument(url: url), !document.isLocked, document.pageCount > 0 {
+            view.document = document
+        } else {
+            view.document = nil
+        }
+        view.autoScales = true
+    }
 }

@@ -130,29 +130,57 @@ struct CloudPlanCanvas: View {
     let page: CloudPlanPage
     let pins: [CloudNumberedPin]
     let onTap: ((CGPoint) -> Void)?
+    @State private var zoom: CGFloat = 1
     var body: some View {
-        GeometryReader { geo in
-            if let image = PhotoFiles.image(page.displayPath) ?? PhotoFiles.image(page.imagePath) {
-                let scale = min(geo.size.width/image.size.width,geo.size.height/image.size.height)
-                let size = CGSize(width:image.size.width*scale,height:image.size.height*scale)
-                ZStack(alignment:.topLeading) {
-                    Image(uiImage:image).resizable().frame(width:size.width,height:size.height)
-                    ForEach(pins.filter { $0.pin.pageID == page.id && $0.pin.valid }) { item in
-                        Text(String(item.number)).font(.caption.bold()).foregroundColor(.white)
-                            .padding(5).background(Circle().fill(Color.red))
-                            .position(x: CGFloat(item.pin.x)*size.width,y:CGFloat(item.pin.y)*size.height)
+        VStack(spacing: 8) {
+            if onTap != nil {
+                HStack {
+                    Button { zoom = max(1, zoom - 0.5) } label: { Image(systemName: "minus.magnifyingglass") }
+                        .disabled(zoom <= 1)
+                    Slider(value: $zoom, in: 1...4, step: 0.25)
+                    Button { zoom = min(4, zoom + 0.5) } label: { Image(systemName: "plus.magnifyingglass") }
+                        .disabled(zoom >= 4)
+                }
+                .buttonStyle(.borderless)
+            }
+            GeometryReader { geo in
+                if let image = PhotoFiles.image(page.displayPath) ?? PhotoFiles.image(page.imagePath),
+                   image.size.width > 0, image.size.height > 0 {
+                    let scale = min(geo.size.width/image.size.width, geo.size.height/image.size.height)
+                    let size = CGSize(width:image.size.width*scale*zoom, height:image.size.height*scale*zoom)
+                    if onTap != nil {
+                        ScrollView([.horizontal, .vertical]) {
+                            canvas(image, size: size)
+                                .frame(minWidth: geo.size.width, minHeight: geo.size.height)
+                        }
+                    } else {
+                        canvas(image, size: size).frame(maxWidth:.infinity,maxHeight:.infinity)
                     }
-                }.frame(width:size.width,height:size.height)
-                    .contentShape(Rectangle())
-                    .gesture(DragGesture(minimumDistance:0).onEnded { v in
-                        guard size.width > 0,size.height > 0,let onTap else { return }
-                        onTap(CGPoint(x:min(1,max(0,v.location.x/size.width)),y:min(1,max(0,v.location.y/size.height))))
-                    })
-                    .frame(maxWidth:.infinity,maxHeight:.infinity)
-            } else { Text("Missing photo") }
+                } else { Text("Missing photo") }
+            }
         }
+        .onChange(of: page.id) { _ in zoom = 1 }
+    }
+    private func canvas(_ image: UIImage, size: CGSize) -> some View {
+        ZStack(alignment:.topLeading) {
+            Image(uiImage:image).resizable().frame(width:size.width,height:size.height)
+            ForEach(pins.filter { $0.pin.pageID == page.id && $0.pin.valid }) { item in
+                Text(String(item.number)).font(.caption.bold()).foregroundColor(.white)
+                    .padding(5).background(Circle().fill(Color.red))
+                    .position(x: CGFloat(item.pin.x)*size.width,y:CGFloat(item.pin.y)*size.height)
+                    .allowsHitTesting(false)
+            }
+        }
+        .frame(width:size.width,height:size.height)
+        .contentShape(Rectangle())
+        .gesture(SpatialTapGesture().onEnded { v in
+            guard size.width > 0, size.height > 0, let onTap,
+                  CGRect(origin: .zero, size: size).contains(v.location) else { return }
+            onTap(CGPoint(x:v.location.x/size.width,y:v.location.y/size.height))
+        }, including: onTap == nil ? .none : .all)
     }
 }
+
 struct CloudPlanPinEditor: View {
     let pages: [CloudPlanPage]
     let pins: [CloudNumberedPin]
