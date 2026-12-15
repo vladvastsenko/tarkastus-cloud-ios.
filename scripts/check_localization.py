@@ -65,9 +65,7 @@ for filename, size in [
     ("CloudPremium.swift", 11), ("CloudNetwork.swift", 2),
     ("CloudAds.swift", 1), ("LanguageSelection.swift", 3)
 ]:
-    pairs = re.findall(r'^\s*"([a-z]{2})": (\[.*\]|"(?:\\.|[^"\\])*"),?("\n".join(errors))
-print(f"Localization OK: {len(base)} UI keys x {len(langs)} languages; {len(pdf_keys)} PDF keys")
-, (root / filename).read_text(encoding="utf-8"), re.M)
+    pairs = re.findall(r'^\s*"([a-z]{2})": (\[.*\]|"(?:\\.|[^"\\])*"),?$', (root / filename).read_text(encoding="utf-8"), re.M)
     if len(pairs) != len(langs) or {code for code, _ in pairs} != set(langs):
         errors.append(f"{filename}: incomplete dynamic locale set")
     for code, value in pairs:
