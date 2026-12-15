@@ -17,6 +17,10 @@ jobs:
     runs-on: macos-15
     steps:
       - uses: actions/checkout@v4
+      - name: Test Android template exchange
+        run: |
+          swiftc TarkastusCloud/Models/CloudCustomReport.swift TarkastusCloud/Models/CloudTemplateExchange.swift tests/CloudTemplateExchangeTests.swift -o "$RUNNER_TEMP/cloud-template-tests"
+          "$RUNNER_TEMP/cloud-template-tests"
       - name: Validate localization
         run: python3 scripts/check_localization.py
       - name: Import pinned Android icon
