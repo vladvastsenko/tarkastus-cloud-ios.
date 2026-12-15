@@ -1,7 +1,7 @@
 from pathlib import Path
 import re, json
 root = Path("TarkastusCloud")
-langs = "en fi et sv nb da lv lt ru".split()
+langs = "en fi et sv nb da lv lt ru de".split()
 errors = []
 tables = {}
 pattern = re.compile(r'^\s*("(?:\\.|[^"\\])*")\s*=\s*("(?:\\.|[^"\\])*");\s*$')
@@ -36,7 +36,7 @@ pdf = (root / "PDF/PDFTranslation.swift").read_text()
 pdf_keys = set()
 for k, values in re.findall(r'^\s*"([^"]+)": (\[.*\]),?$', pdf, re.M):
     values = json.loads(values)
-    if k in pdf_keys or len(values) != 9 or any(not isinstance(v, str) or not v.strip() for v in values):
+    if k in pdf_keys or len(values) != len(langs) or any(not isinstance(v, str) or not v.strip() for v in values):
         errors.append(f"PDF: invalid translation {k}")
     pdf_keys.add(k)
 report = (root / "PDF/ReportPDF.swift").read_text()
