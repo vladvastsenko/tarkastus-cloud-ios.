@@ -3,6 +3,9 @@ options:
   deploymentTarget:
     iOS: "16.0"
 packages:
+  GoogleMobileAds:
+    url: https://github.com/googleads/swift-package-manager-google-mobile-ads.git
+    exactVersion: 13.6.0
   GoogleSignIn:
     url: https://github.com/google/GoogleSignIn-iOS
     from: 8.0.0
@@ -12,6 +15,8 @@ targets:
     platform: iOS
     sources: [TarkastusCloud]
     dependencies:
+      - package: GoogleMobileAds
+        product: GoogleMobileAds
       - package: GoogleSignIn
         product: GoogleSignIn
     info:
@@ -19,6 +24,7 @@ targets:
       properties:
         CFBundleURLTypes:
           - CFBundleURLSchemes: [com.googleusercontent.apps.425303240003-mt8e9c7vvi6v3qbr75lqrvfhpuniaaa3]
+        GADApplicationIdentifier: ca-app-pub-3940256099942544~1458002511
         GIDClientID: 425303240003-mt8e9c7vvi6v3qbr75lqrvfhpuniaaa3.apps.googleusercontent.com
         NSFaceIDUsageDescription: Unlock your inspection reports.
         NSCameraUsageDescription: Take inspection photos for reports.
