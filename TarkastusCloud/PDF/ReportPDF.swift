@@ -1,13 +1,14 @@
 import UIKit
 import Foundation
+import ImageIO
 
 enum ReportPDF {
-    private static let page = CGRect(x: 0, y: 0, width: 595.28, height: 841.89)
     private static func filled(_ value: String) -> Bool { !value.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
     private enum Block {
         case text(String, Bool)
         case section(String)
         case photos([String], Int)
+        case photoGrid([String], columns: Int, rows: Int, separate: Bool)
         case image(String)
         case table([String], [[String]])
     }
@@ -42,7 +43,7 @@ enum ReportPDF {
         blocks.append(.photos(r.photos.map(\.filePath), 9))
         return try render(blocks, footer: r.footerText, missingPhoto: tr("Missing photo"), name: "valvontapoytakirja_" + (r.siteAddress.isEmpty ? r.siteName : r.siteAddress))
     }
-    static func export(_ r: GeneralInspectionReport) throws -> URL {
+    static func export(_ r: GeneralInspectionReport, preview: Bool = false) throws -> URL {
         let language = r.pdfLanguage.isEmpty ? (UserDefaults.standard.string(forKey: "defaultPDFLanguage") ?? "en") : r.pdfLanguage
         func tr(_ key: String) -> String { PDFTranslation.label(key, language: language) }
         let title = r.title(language: language)
@@ -79,7 +80,7 @@ enum ReportPDF {
                 case .photos:
                     if !f.attachments.isEmpty {
                         if filled(label) { blocks.append(.text(label, true)) }
-                        blocks.append(.photos(f.attachments, 4))
+                        blocks.append(.photoGrid(f.attachments, columns: f.gridColumns, rows: f.gridRows, separate: f.separatePhotoPages ?? false))
                     }
                 case .signature:
                     if !f.attachments.isEmpty {
@@ -116,7 +117,7 @@ enum ReportPDF {
         for o in observations {
             blocks.append(.text(o.location, true))
             field("Kuvaus / tilanne", o.description); field("Toimenpiteet / lisätiedot", o.recommendedAction)
-            blocks.append(.photos(o.photos.map { $0.annotatedPath.isEmpty ? $0.filePath : $0.annotatedPath }, 4))
+            blocks.append(.photos(o.photos.map { $0.annotatedPath.isEmpty ? $0.filePath : $0.annotatedPath }, r.resolvedPhotoCount))
         }
         if r.kind != .freeform && r.kind != .custom { field("Yhteenveto", r.summary) }
         field("Tarkastuspäivä", r.inspectionDate)
@@ -127,15 +128,21 @@ enum ReportPDF {
         }
         let detail = r.includesSharedSettings ? (r.siteAddress.isEmpty ? r.siteName : r.siteAddress) : ""
         let suffix = detail.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? "_" + String(r.id.prefix(8)) : "_" + detail
-        return try render(blocks, footer: r.includesSharedSettings ? r.footerText : "", missingPhoto: tr("Missing photo"), name: title + suffix)
+        let marked = Set(r.observations.flatMap(\.photos).map(\.annotatedPath).filter { !$0.isEmpty })
+        return try render(blocks, footer: r.includesSharedSettings ? r.footerText : "", missingPhoto: tr("Missing photo"), name: title + suffix, paper: r.resolvedPaper, quality: CloudPDFOptions.quality, marked: marked, preview: preview)
     }
-    private static func render(_ blocks: [Block], footer: String, missingPhoto: String, name: String) throws -> URL {
+    private static func render(_ blocks: [Block], footer: String, missingPhoto: String, name: String,
+                               paper: CloudPDFPaper = .a4, quality: CloudPDFQuality = .high,
+                               marked: Set<String> = [], preview: Bool = false) throws -> URL {
+        let page = paper.bounds
+        let bottom = page.height - 72
         typealias Draw = () -> Void
         var pages: [[Draw]] = [[]]
         var y: CGFloat = 36
+        var photosOnPage = 0
         let width = page.width - 72
-        func next() { pages.append([]); y = 36 }
-        func reserve(_ h: CGFloat) -> CGFloat { if y + h > 770 { next() }; let top = y; y += h; return top }
+        func next() { pages.append([]); y = 36; photosOnPage = 0 }
+        func reserve(_ h: CGFloat) -> CGFloat { if y + h > bottom + 0.001 { next() }; let top = y; y += h; return top }
         func image(_ img: UIImage, _ rect: CGRect) {
             let scale = min(rect.width / img.size.width, rect.height / img.size.height)
             let size = CGSize(width: img.size.width * scale, height: img.size.height * scale)
@@ -198,7 +205,7 @@ enum ReportPDF {
                     }
                 }
             }
-            func capacity() -> Int { max(0, Int((770 - y - inset * 2) / lineHeight)) }
+            func capacity() -> Int { max(0, Int((bottom - y - inset * 2) / lineHeight)) }
             func newTablePage() {
                 next()
                 if repeatHeader { drawSlice(header, start: 0, count: headerCount, isHeader: true) }
@@ -224,13 +231,65 @@ enum ReportPDF {
             }
             y += 8
         }
+        func exportPhoto(_ path: String, slot: CGRect) -> UIImage? {
+            guard quality == .ordinary, !marked.contains(path),
+                  path == URL(fileURLWithPath: path).lastPathComponent,
+                  !path.lowercased().hasPrefix("marked_"),
+                  ["jpg", "jpeg"].contains(URL(fileURLWithPath: path).pathExtension.lowercased()) else {
+                return PhotoFiles.image(path)
+            }
+            let url = PhotoFiles.directory.appendingPathComponent(path)
+            guard let source = CGImageSourceCreateWithURL(url as CFURL, nil),
+                  let info = CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as? [CFString: Any],
+                  let w = info[kCGImagePropertyPixelWidth] as? NSNumber,
+                  let h = info[kCGImagePropertyPixelHeight] as? NSNumber else { return PhotoFiles.image(path) }
+            let scale = min(1.0, max(Double(slot.width) * 6 / max(1, w.doubleValue), Double(slot.height) * 6 / max(1, h.doubleValue)))
+            if scale >= 1 { return PhotoFiles.image(path) }
+            let target = max(1, Int(ceil(max(w.doubleValue, h.doubleValue) * scale)))
+            let options: [CFString: Any] = [
+                kCGImageSourceCreateThumbnailFromImageAlways: true,
+                kCGImageSourceCreateThumbnailWithTransform: true,
+                kCGImageSourceThumbnailMaxPixelSize: target
+            ]
+            return CGImageSourceCreateThumbnailAtIndex(source, 0, options as CFDictionary).map { UIImage(cgImage: $0) } ?? PhotoFiles.image(path)
+        }
+        func drawPhotos(_ paths: [String], columns: Int, rows: Int, separate: Bool) {
+            guard !paths.isEmpty else { return }
+            if separate && !pages.last!.isEmpty { next() }
+            let gap: CGFloat = 6
+            let cellWidth = (width - CGFloat(columns - 1) * gap) / CGFloat(columns)
+            let fullHeight = bottom - 36
+            let maxHeight = (fullHeight - CGFloat(rows - 1) * gap) / CGFloat(rows)
+            let capacity = columns * rows
+            var start = 0
+            while start < paths.count {
+                if photosOnPage >= capacity || bottom - y < maxHeight * 0.8 { next() }
+                let allowed = min(columns, capacity - photosOnPage, paths.count - start)
+                guard allowed > 0 else { next(); continue }
+                let height = min(maxHeight, bottom - y)
+                let top = reserve(height)
+                for (i, path) in paths[start..<(start + allowed)].enumerated() {
+                    let rect = CGRect(x: 36 + CGFloat(i) * (cellWidth + gap), y: top, width: cellWidth, height: height)
+                    pages[pages.count - 1].append {
+                        autoreleasepool {
+                            if let img = exportPhoto(path, slot: rect) { image(img, rect) }
+                            else { (missingPhoto as NSString).draw(at: rect.origin, withAttributes: [.font: UIFont.systemFont(ofSize: 10)]) }
+                        }
+                    }
+                }
+                photosOnPage += allowed
+                start += allowed
+                y += gap
+            }
+            if separate { y = bottom }
+        }
         var pendingSection: String?
         var visible: [Block] = []
         for block in blocks {
             if case let .section(title) = block { pendingSection = title; continue }
             switch block {
             case let .text(value, _): guard filled(value) else { continue }
-            case let .photos(paths, _): guard !paths.isEmpty else { continue }
+            case let .photos(paths, _), let .photoGrid(paths, _, _, _): guard !paths.isEmpty else { continue }
             case let .image(path): guard filled(path), PhotoFiles.image(path) != nil else { continue }
             case let .table(columns, rows): guard !columns.isEmpty && !rows.isEmpty else { continue }
             case .section: continue
@@ -264,21 +323,10 @@ enum ReportPDF {
                 let top = reserve(70)
                 pages[pages.count-1].append { image(img, CGRect(x: 36, y: top, width: 180, height: 62)) }
             case let .photos(paths, count):
-                guard !paths.isEmpty else { continue }
-                if count == 9 && !pages.last!.isEmpty { next() }
-                let columns = count == 9 ? 3 : 2
-                let w = (width - CGFloat(columns-1)*8)/CGFloat(columns)
-                let h: CGFloat = count == 9 ? 220 : 330
-                for start in stride(from: 0, to: paths.count, by: columns) {
-                    let top = reserve(h+8)
-                    for (i,path) in paths[start..<min(start+columns, paths.count)].enumerated() {
-                        let rect = CGRect(x: 36+CGFloat(i)*(w+8), y: top, width: w, height: h)
-                        pages[pages.count-1].append {
-                            if let img = PhotoFiles.image(path) { image(img, rect) }
-                            else { (missingPhoto as NSString).draw(at: rect.origin, withAttributes: [.font: UIFont.systemFont(ofSize: 10)]) }
-                        }
-                    }
-                }
+                let grid = CloudPDFOptions.grid(count)
+                drawPhotos(paths, columns: grid.columns, rows: grid.rows, separate: false)
+            case let .photoGrid(paths, columns, rows, separate):
+                drawPhotos(paths, columns: columns, rows: rows, separate: separate)
             }
         }
         let renderer = UIGraphicsPDFRenderer(bounds: page)
@@ -287,12 +335,12 @@ enum ReportPDF {
                 context.beginPage()
                 draws.forEach { $0() }
                 let attrs: [NSAttributedString.Key: Any] = [.font: UIFont.systemFont(ofSize: 9)]
-                if index == pages.count-1 && filled(footer) { (footer as NSString).draw(in: CGRect(x: 36, y: 778, width: width, height: 30), withAttributes: attrs) }
-                ("\(index+1)/\(pages.count)" as NSString).draw(at: CGPoint(x: page.width-65, y: 814), withAttributes: attrs)
+                if index == pages.count-1 && filled(footer) { (footer as NSString).draw(in: CGRect(x: 36, y: page.height - 64, width: width, height: 30), withAttributes: attrs) }
+                ("\(index+1)/\(pages.count)" as NSString).draw(at: CGPoint(x: page.width-65, y: page.height - 28), withAttributes: attrs)
             }
         }
         let safe = name.components(separatedBy: CharacterSet(charactersIn: "/\\:*?\"<>|").union(.controlCharacters)).joined(separator: "_")
-        let directory = try PDFArchive.directory()
+        let directory = preview ? FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true) : try PDFArchive.directory()
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
         let url = directory.appendingPathComponent(safe + ".pdf")
         try data.write(to: url, options: .atomic)
