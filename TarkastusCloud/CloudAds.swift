@@ -1,0 +1,105 @@
+import SwiftUI
+import GoogleMobileAds
+import UserMessagingPlatform
+
+@MainActor
+final class CloudAds: ObservableObject {
+    @Published private(set) var ready = false
+    @Published private(set) var privacyRequired = false
+    private var preparing = false
+    private var consentChecked = false
+    private var started = false
+    private var loading = false
+    private var interstitial: InterstitialAd?
+    private var loadedAt: Date?
+    private var pending = false
+    private let countKey = "cloudFreePDFCount"
+
+    static func allowed(_ premium: CloudPremium, _ network: CloudNetwork) -> Bool {
+#if DEBUG
+        return premium.entitlementLoaded && !premium.hasPremium && network.status == .online
+#else
+        return false // Production IDs and privacy configuration must be reviewed first.
+#endif
+    }
+
+    func prepare(premium: CloudPremium, network: CloudNetwork) async {
+        guard Self.allowed(premium, network), !preparing else { return }
+        preparing = true
+        defer { preparing = false }
+        if !consentChecked {
+            let success = await withCheckedContinuation { (continuation: CheckedContinuation<Bool, Never>) in
+                ConsentInformation.shared.requestConsentInfoUpdate(with: RequestParameters()) { error in
+                    continuation.resume(returning: error == nil)
+                }
+            }
+            guard !Task.isCancelled, Self.allowed(premium, network), success else { return }
+            do { try await ConsentForm.loadAndPresentIfRequired(from: nil) }
+            catch { return }
+            consentChecked = true
+        }
+        guard !Task.isCancelled, Self.allowed(premium, network) else { return }
+        privacyRequired = ConsentInformation.shared.privacyOptionsRequirementStatus == .required
+        ready = ConsentInformation.shared.canRequestAds
+        guard ready else { return }
+        if !started {
+            MobileAds.shared.start()
+            started = true
+        }
+        await preload(premium: premium, network: network)
+    }
+
+    private func preload(premium: CloudPremium, network: CloudNetwork) async {
+        guard Self.allowed(premium, network), ready, !loading else { return }
+        if let loadedAt, Date().timeIntervalSince(loadedAt) < 3300, interstitial != nil { return }
+        interstitial = nil
+        loading = true
+        defer { loading = false }
+        do {
+            let ad = try await InterstitialAd.load(with: "ca-app-pub-3940256099942544/4411468910", request: GoogleMobileAds.Request())
+            guard Self.allowed(premium, network), ready else { return }
+            interstitial = ad
+            loadedAt = Date()
+        } catch { }
+    }
+
+    func recordExport(premium: CloudPremium, network: CloudNetwork) {
+        guard Self.allowed(premium, network) else { return }
+        let count = min(20, UserDefaults.standard.integer(forKey: countKey) + 1)
+        UserDefaults.standard.set(count, forKey: countKey)
+        if count == 20 { pending = true }
+    }
+
+    // Only at the natural transition back to the main page, never during PDF generation or preview.
+    func showPending(premium: CloudPremium, network: CloudNetwork) {
+        guard pending, Self.allowed(premium, network), ready,
+              ConsentInformation.shared.canRequestAds,
+              let ad = interstitial, let loadedAt,
+              Date().timeIntervalSince(loadedAt) < 3300 else { return }
+        pending = false
+        interstitial = nil
+        self.loadedAt = nil
+        UserDefaults.standard.set(0, forKey: countKey)
+        ad.present(from: nil)
+    }
+
+    func privacyOptions(premium: CloudPremium, network: CloudNetwork) async {
+        guard Self.allowed(premium, network), privacyRequired else { return }
+        ready = false
+        interstitial = nil
+        loadedAt = nil
+        do { try await ConsentForm.presentPrivacyOptionsForm(from: nil) }
+        catch { }
+        await prepare(premium: premium, network: network)
+    }
+}
+
+struct CloudTestBanner: UIViewRepresentable {
+    func makeUIView(context: Context) -> BannerView {
+        let banner = BannerView(adSize: AdSizeBanner)
+        banner.adUnitID = "ca-app-pub-3940256099942544/2934735716"
+        banner.load(GoogleMobileAds.Request())
+        return banner
+    }
+    func updateUIView(_ uiView: BannerView, context: Context) {}
+}
