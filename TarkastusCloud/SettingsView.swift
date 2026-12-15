@@ -7,6 +7,7 @@ struct SettingsView: View {
     @EnvironmentObject private var store: LocalReportStore
     @Environment(\.dismiss) private var dismiss
     @State var settings: AppSettings
+    @AppStorage("appLanguage") private var appLanguage = "en"
     @AppStorage("biometricLock") private var biometricLock = false
     @State private var importingBackup = false
     @State private var confirmRestore = false
@@ -24,6 +25,7 @@ struct SettingsView: View {
                 Text("Protect access with Face ID or Touch ID.").font(.caption)
             }
             NavigationLink("General settings") { GeneralSettingsView(settings: store.archive.settings) }
+            NavigationLink { CloudPDFSettingsView(language: appLanguage) } label: { Text(CloudPDFWords.settings(appLanguage)) }
             NavigationLink("Backup and synchronization") {
                 Form {
             Link("Google Drive", destination: URL(string: "https://drive.google.com/drive/my-drive")!)
