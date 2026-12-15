@@ -11,6 +11,8 @@ enum ReportPDF {
         case photoGrid([String], columns: Int, rows: Int, separate: Bool)
         case image(String)
         case table([String], [[String]])
+        case plan(CloudPlanPage, [CloudNumberedPin], String)
+        case reportPhotos([GeneralReportPhoto], Int, String)
     }
     static func export(_ r: InspectionReport) throws -> URL {
         func tr(_ key: String) -> String { PDFTranslation.label(key, language: r.pdfLanguage.isEmpty ? (UserDefaults.standard.string(forKey: "defaultPDFLanguage") ?? "en") : r.pdfLanguage) }
@@ -112,12 +114,29 @@ enum ReportPDF {
                 }
             }
         }
-        let observations = r.observations.filter { filled($0.location) || filled($0.description) || filled($0.recommendedAction) || !$0.photos.isEmpty }
+        let observations = r.observations.enumerated().filter { _, item in
+            filled(item.location) || filled(item.description) || filled(item.recommendedAction) || !item.photos.isEmpty || item.planPin != nil
+        }
         if !observations.isEmpty && r.kind != .freeform { blocks.append(.section(tr("TARKASTUSKOHTEET"))) }
-        for o in observations {
-            blocks.append(.text(o.location, true))
+        for (index, o) in observations {
+            blocks.append(.text(String(index + 1) + ". " + o.location, true))
             field("Kuvaus / tilanne", o.description); field("Toimenpiteet / lisätiedot", o.recommendedAction)
-            blocks.append(.photos(o.photos.map { $0.annotatedPath.isEmpty ? $0.filePath : $0.annotatedPath }, r.resolvedPhotoCount))
+            if let pin = o.planPin, pin.valid, let plan = r.planPages?.first(where: { $0.id == pin.pageID }) {
+                blocks.append(.text(CloudMediaWords.plans(language) + ": " + plan.title + " · " + String(plan.page + 1) + " · #" + String(index + 1), false))
+            }
+            for category in ["", "before", "after"] {
+                let photos = o.photos.filter { photo in
+                    let value = photo.category ?? ""
+                    return (["before","after"].contains(value) ? value : "") == category
+                }
+                if !photos.isEmpty {
+                    blocks.append(.text(CloudMediaWords.categoryTitle(category,language),true))
+                    for (n,photo) in photos.enumerated() where filled(photo.caption) {
+                        blocks.append(.text(String(n+1) + ". " + photo.caption,false))
+                    }
+                    blocks.append(.reportPhotos(photos, r.resolvedPhotoCount, language))
+                }
+            }
         }
         if r.kind != .freeform && r.kind != .custom { field("Yhteenveto", r.summary) }
         field("Tarkastuspäivä", r.inspectionDate)
@@ -125,6 +144,9 @@ enum ReportPDF {
             field("Tarkastaja", r.inspectorName); field("Sertifikaatti", r.inspectorCertificateNumber)
             field("Puhelin", r.inspectorPhone); field("Sähköposti", r.inspectorEmail)
             blocks.append(.image(r.signatureImagePath))
+        }
+        for plan in r.planPages ?? [] {
+            blocks.append(.plan(plan, r.numberedPins.filter { $0.pin.pageID == plan.id }, language))
         }
         let detail = r.includesSharedSettings ? (r.siteAddress.isEmpty ? r.siteName : r.siteAddress) : ""
         let suffix = detail.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? "_" + String(r.id.prefix(8)) : "_" + detail
@@ -253,7 +275,7 @@ enum ReportPDF {
             ]
             return CGImageSourceCreateThumbnailAtIndex(source, 0, options as CFDictionary).map { UIImage(cgImage: $0) } ?? PhotoFiles.image(path)
         }
-        func drawPhotos(_ paths: [String], columns: Int, rows: Int, separate: Bool) {
+        func drawPhotos(_ paths: [String], columns: Int, rows: Int, separate: Bool, numbered: Bool = false) {
             guard !paths.isEmpty else { return }
             if separate && !pages.last!.isEmpty { next() }
             let gap: CGFloat = 6
@@ -270,10 +292,16 @@ enum ReportPDF {
                 let top = reserve(height)
                 for (i, path) in paths[start..<(start + allowed)].enumerated() {
                     let rect = CGRect(x: 36 + CGFloat(i) * (cellWidth + gap), y: top, width: cellWidth, height: height)
+                    let number = start + i + 1
                     pages[pages.count - 1].append {
                         autoreleasepool {
                             if let img = exportPhoto(path, slot: rect) { image(img, rect) }
                             else { (missingPhoto as NSString).draw(at: rect.origin, withAttributes: [.font: UIFont.systemFont(ofSize: 10)]) }
+                            if numbered {
+                                let badge = CGRect(x: rect.minX + 4, y: rect.minY + 4, width: 25, height: 18)
+                                UIColor.white.setFill(); UIRectFill(badge)
+                                (String(number) as NSString).draw(at: CGPoint(x:badge.minX+3,y:badge.minY+2),withAttributes:[.font:UIFont.boldSystemFont(ofSize:10),.foregroundColor:UIColor.black])
+                            }
                         }
                     }
                 }
@@ -292,6 +320,8 @@ enum ReportPDF {
             case let .photos(paths, _), let .photoGrid(paths, _, _, _): guard !paths.isEmpty else { continue }
             case let .image(path): guard filled(path), PhotoFiles.image(path) != nil else { continue }
             case let .table(columns, rows): guard !columns.isEmpty && !rows.isEmpty else { continue }
+            case let .reportPhotos(photos, _, _): guard !photos.isEmpty else { continue }
+            case .plan: break
             case .section: continue
             }
             if let title = pendingSection { visible.append(.text(title, true)); pendingSection = nil }
@@ -327,6 +357,50 @@ enum ReportPDF {
                 drawPhotos(paths, columns: grid.columns, rows: grid.rows, separate: false)
             case let .photoGrid(paths, columns, rows, separate):
                 drawPhotos(paths, columns: columns, rows: rows, separate: separate)
+            case let .reportPhotos(photos, count, _):
+                let grid = CloudPDFOptions.grid(count)
+                drawPhotos(photos.map { photo in
+                    !photo.annotatedPath.isEmpty && FileManager.default.fileExists(atPath: PhotoFiles.directory.appendingPathComponent(photo.annotatedPath).path) ? photo.annotatedPath : photo.filePath
+                }, columns:grid.columns,rows:grid.rows,separate:false,numbered:true)
+            case let .plan(plan, pins, language):
+                if !pages.last!.isEmpty { next() }
+                let heading = CloudMediaWords.plans(language) + " · " + plan.title + " · " + String(plan.page+1)
+                let headingLines = cellLines(heading, width: width, font: UIFont.boldSystemFont(ofSize: 12))
+                for line in headingLines {
+                    let top = reserve(16)
+                    pages[pages.count-1].append { (line as NSString).draw(at:CGPoint(x:36,y:top),withAttributes:[.font:UIFont.boldSystemFont(ofSize:12)]) }
+                }
+                y += 6
+                let area = CGRect(x:36,y:y,width:width,height:max(100,bottom-y-10))
+                let path = plan.displayPath
+                pages[pages.count-1].append {
+                    guard let img = PhotoFiles.image(path) ?? PhotoFiles.image(plan.imagePath) else {
+                        (missingPhoto as NSString).draw(at:area.origin,withAttributes:[.font:UIFont.systemFont(ofSize:11)]); return
+                    }
+                    let scale = min(area.width/img.size.width,area.height/img.size.height)
+                    let size = CGSize(width:img.size.width*scale,height:img.size.height*scale)
+                    let rect = CGRect(x:area.midX-size.width/2,y:area.midY-size.height/2,width:size.width,height:size.height)
+                    img.draw(in:rect)
+                    for item in pins where item.pin.valid {
+                        let center = CGPoint(x:rect.minX+CGFloat(item.pin.x)*rect.width,y:rect.minY+CGFloat(item.pin.y)*rect.height)
+                        let attrs: [NSAttributedString.Key:Any] = [.font:UIFont.boldSystemFont(ofSize:10),.foregroundColor:UIColor.white]
+                        let number = String(item.number) as NSString
+                        let textSize = number.size(withAttributes:attrs)
+                        let radius = max(9,textSize.width/2+3)
+                        UIColor.systemRed.setFill()
+                        UIBezierPath(ovalIn:CGRect(x:center.x-radius,y:center.y-radius,width:radius*2,height:radius*2)).fill()
+                        number.draw(at:CGPoint(x:center.x-textSize.width/2,y:center.y-textSize.height/2),withAttributes:attrs)
+                    }
+                }
+                y = bottom
+                if filled(plan.comment) {
+                    next()
+                    let lines = cellLines(CloudMediaWords.comment(language)+": "+plan.comment,width:width,font:UIFont.systemFont(ofSize:11))
+                    for line in lines {
+                        let top = reserve(15)
+                        pages[pages.count-1].append { (line as NSString).draw(at:CGPoint(x:36,y:top),withAttributes:[.font:UIFont.systemFont(ofSize:11)]) }
+                    }
+                }
             }
         }
         let renderer = UIGraphicsPDFRenderer(bounds: page)
