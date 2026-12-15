@@ -13,6 +13,13 @@ enum PhotoFiles {
         try jpeg.write(to: directory.appendingPathComponent(name), options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])
         return name
     }
+    static func savePNG(_ data: Data, prefix: String = "") throws -> String {
+        guard UIImage(data: data) != nil, prefix.isEmpty || prefix == "marked_" || prefix == "plan_" else { throw CocoaError(.fileReadCorruptFile) }
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        let name = prefix + UUID().uuidString.lowercased() + ".png"
+        try data.write(to: directory.appendingPathComponent(name), options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])
+        return name
+    }
     static func image(_ path: String) -> UIImage? {
         guard path == URL(fileURLWithPath: path).lastPathComponent else { return nil }
         return UIImage(contentsOfFile: directory.appendingPathComponent(path).path)
