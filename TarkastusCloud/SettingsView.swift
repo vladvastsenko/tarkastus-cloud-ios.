@@ -28,7 +28,7 @@ struct SettingsView: View {
             NavigationLink { CloudPDFSettingsView(language: appLanguage) } label: { Text(CloudPDFWords.settings(appLanguage)) }
             NavigationLink("Backup and synchronization") {
                 Form {
-            Link("Google Drive", destination: URL(string: "https://drive.google.com/drive/my-drive")!)
+            NavigationLink("Google Drive") { CloudDriveView() }
             Section("Private backup") {
                 Button("Create backup") {
                     do { backupURL = try PrivateBackup.create(store: store); backupError = "" }
