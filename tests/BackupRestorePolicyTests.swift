@@ -8,6 +8,13 @@ struct BackupRestorePolicyTests {
         let root = fm.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         try fm.createDirectory(at: root, withIntermediateDirectories: true)
         defer { try? fm.removeItem(at: root) }
+        try BackupRestorePolicy.requireImages(["", "photo.jpg", "photo.jpg", "plan_1.png"], available: ["photo.jpg", "plan_1.png"])
+        for missing in ["missing.jpg", "../outside.jpg", "bad/name.png"] {
+            do {
+                try BackupRestorePolicy.requireImages([missing], available: ["photo.jpg", "../outside.jpg", "bad/name.png"])
+                fatalError("Missing or unsafe image reference accepted")
+            } catch {}
+        }
         let original = Data("original".utf8)
         let changed = Data("changed".utf8)
         let existing = root.appendingPathComponent("existing.pdf")

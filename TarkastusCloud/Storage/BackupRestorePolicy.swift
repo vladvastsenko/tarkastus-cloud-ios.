@@ -2,6 +2,14 @@ import Foundation
 
 // Foundation-only restore planning; tested independently of UIKit.
 enum BackupRestorePolicy {
+    static func requireImages(_ references: [String], available: Set<String>) throws {
+        for name in references where !name.isEmpty {
+            guard CloudPDFExchangePolicy.validName(name), available.contains(name) else {
+                throw CocoaError(.fileReadCorruptFile)
+            }
+        }
+    }
+
     struct Write {
         let target: URL
         let data: Data

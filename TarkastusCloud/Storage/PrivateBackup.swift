@@ -6,6 +6,46 @@ struct PrivateBackup: Codable {
     let archive: LocalArchive
     let images: [String: Data]
     let pdfs: [String: Data]?
+    // Include original and annotated evidence, custom fields, plans, signatures and profile assets.
+    private static func referencedImages(_ archive: LocalArchive) -> [String] {
+        var paths = [archive.settings.logoPath, archive.settings.signatureImagePath]
+        paths += (archive.settings.inspectorProfiles ?? []).map(\.signatureImagePath)
+        for report in archive.waterproofing {
+            paths += [report.logoPath, report.signatureImagePath]
+            paths += report.photos.map(\.filePath)
+        }
+        for report in archive.general {
+            paths += [report.logoPath, report.signatureImagePath]
+            for observation in report.observations {
+                for photo in observation.photos {
+                    paths += [photo.filePath, photo.annotatedPath]
+                }
+            }
+            for page in report.planPages ?? [] {
+                paths.append(page.imagePath)
+                if let annotation = page.annotatedPath { paths.append(annotation) }
+            }
+            for section in report.customSections ?? [] {
+                for field in section.fields { paths += field.attachments }
+            }
+        }
+        return paths
+    }
+
+    private func validateContents() throws {
+        try BackupRestorePolicy.requireImages(Self.referencedImages(archive), available: Set(images.keys))
+        for (name, data) in images {
+            guard CloudPDFExchangePolicy.validName(name), UIImage(data: data) != nil else {
+                throw CocoaError(.fileReadCorruptFile)
+            }
+        }
+        for (path, data) in pdfs ?? [:] {
+            guard Self.validPDFPath(path), CloudPDFExchangePolicy.validPDF(data) else {
+                throw CocoaError(.fileReadCorruptFile)
+            }
+        }
+    }
+
     @MainActor
     static func create(store: LocalReportStore) throws -> URL {
         guard store.isAvailable else { throw CocoaError(.fileReadCorruptFile) }
@@ -31,6 +71,7 @@ struct PrivateBackup: Codable {
             }
         }
         let backup = PrivateBackup(version: 2, archive: store.archive, images: images, pdfs: pdfs)
+        try backup.validateContents()
         let directory = fm.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
         try fm.createDirectory(at: directory, withIntermediateDirectories: true)
         let url = directory.appendingPathComponent("Tarkastus-private-backup.json")
@@ -42,12 +83,7 @@ struct PrivateBackup: Codable {
         defer { if access { url.stopAccessingSecurityScopedResource() } }
         let backup = try JSONDecoder().decode(PrivateBackup.self, from: Data(contentsOf: url))
         guard [1, 2].contains(backup.version) else { throw CocoaError(.fileReadCorruptFile) }
-        for (name, data) in backup.images {
-            guard !name.isEmpty, name == (name as NSString).lastPathComponent, name != ".", name != "..", !name.contains("\\"), UIImage(data: data) != nil else { throw CocoaError(.fileReadCorruptFile) }
-        }
-        for (path, data) in backup.pdfs ?? [:] {
-            guard validPDFPath(path), data.starts(with: Data("%PDF-".utf8)) else { throw CocoaError(.fileReadCorruptFile) }
-        }
+        try backup.validateContents()
         return backup
     }
     private static func validPDFPath(_ path: String) -> Bool {
@@ -56,6 +92,7 @@ struct PrivateBackup: Codable {
     }
     @MainActor
     func restore(store: LocalReportStore) throws -> URL {
+        try validateContents()
         let fm = FileManager.default
         let safety = try Self.create(store: store)
         let recovery = try PDFArchive.directory().deletingLastPathComponent().appendingPathComponent("Recovery", isDirectory: true)
