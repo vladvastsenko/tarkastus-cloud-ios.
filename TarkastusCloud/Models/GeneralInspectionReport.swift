@@ -25,6 +25,10 @@ enum UniversalReportType: String, CaseIterable, Identifiable {
 struct GeneralInspectionReport: Codable, Equatable {
     var reportType: String? = nil
     var documentTitle: String? = nil
+    var pdfPaper: String? = nil
+    var pdfPhotosPerPage: Int? = nil
+    var resolvedPaper: CloudPDFPaper { CloudPDFPaper(rawValue: pdfPaper ?? "") ?? CloudPDFOptions.defaultPaper }
+    var resolvedPhotoCount: Int { CloudPDFOptions.photoCounts.contains(pdfPhotosPerPage ?? 0) ? (pdfPhotosPerPage ?? 4) : CloudPDFOptions.defaultCount }
     var customSections: [CloudCustomSection]? = nil
     var useSharedSettings: Bool? = nil
     var kind: UniversalReportType { UniversalReportType(rawValue: reportType ?? "") ?? .inspection }
