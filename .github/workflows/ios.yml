@@ -21,12 +21,20 @@ jobs:
         run: |
           swiftc TarkastusCloud/Models/CloudCustomReport.swift TarkastusCloud/Models/CloudTemplateExchange.swift TarkastusCloud/Models/CloudPDFOptions.swift TarkastusCloud/Models/CloudPlan.swift tests/CloudTemplateExchangeTests.swift -o "$RUNNER_TEMP/cloud-template-tests"
           "$RUNNER_TEMP/cloud-template-tests"
+      - name: Check removed account dependencies
+        run: |
+          if git grep -nE 'import (Firebase[A-Za-z]*|GoogleSignIn)|AccountSession|AccountGate|DriveConnectionView|AuthErrorDomain|AuthErrorCode' -- 'TarkastusCloud/*.swift' 'project.yml'; then
+            echo "Obsolete account code remains"
+            exit 1
+          fi
+          test ! -f TarkastusCloud/GoogleService-Info.plist
+          test ! -f scripts/configure_ios.py
       - name: Validate localization
         run: python3 scripts/check_localization.py
-      - name: Import pinned Android icon
+      - name: Import verified Android Cloud artwork
         run: bash scripts/fetch_android_icon.sh
       - run: brew install xcodegen
-      - name: Generate project without Firebase account configuration
+      - name: Generate account-free iOS project
         run: xcodegen generate
       - run: xcodebuild -project TarkastusCloud.xcodeproj -scheme TarkastusCloud -configuration Debug -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' CODE_SIGNING_ALLOWED=NO -derivedDataPath build build
       - name: Verify account configuration is not bundled
