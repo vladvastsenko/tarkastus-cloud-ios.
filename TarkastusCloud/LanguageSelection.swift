@@ -1,7 +1,7 @@
 import SwiftUI
 
 enum AppLanguage: String, CaseIterable, Identifiable {
-    case en, fi, sv, nb, da, et, lv, lt, ru, de
+    case en, fi, sv, nb, da, et, lv, lt, ru, de, fr, es
     var id: String { rawValue }
     var name: String {
         switch self {
@@ -15,6 +15,8 @@ enum AppLanguage: String, CaseIterable, Identifiable {
         case .lt: return "Lietuvių"
         case .ru: return "Русский"
         case .de: return "Deutsch"
+        case .fr: return "Français"
+        case .es: return "Español"
         }
     }
 }
@@ -31,6 +33,8 @@ extension AppLanguage {
         case .lt: return "🇱🇹"
         case .ru: return "🇷🇺"
         case .de: return "🇩🇪"
+        case .fr: return "🇫🇷"
+        case .es: return "🇪🇸"
         }
     }
 }
