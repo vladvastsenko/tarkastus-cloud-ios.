@@ -28,10 +28,12 @@ enum PhotoFiles {
 
 struct PhotoAttachmentView: View {
     @Binding var paths: [String]
+    var showThumbnails = true
     @State private var selection: [PhotosPickerItem] = []
     @State private var error: String?
     @State private var camera = false
     var body: some View {
+        Group {
         HStack {
             Button { camera = true } label: { Label("Ota kuva", systemImage: "camera") }
                 .buttonStyle(.borderless)
@@ -50,6 +52,7 @@ struct PhotoAttachmentView: View {
                 catch { self.error = AppMessage.text("Could not load or save photo.") }
             }.ignoresSafeArea()
         }
+        if showThumbnails {
         ForEach(paths, id: \.self) { path in
             HStack {
                 if let image = PhotoFiles.image(path) {
@@ -58,6 +61,9 @@ struct PhotoAttachmentView: View {
                 Spacer()
                 Button(role: .destructive) { paths.removeAll { $0 == path } } label: { Image(systemName: "trash") }.buttonStyle(.borderless).accessibilityLabel(Text("Remove photo"))
             }
+        }
+        }
+        if let error { Text(error).foregroundColor(.red) }
         }
         .onChange(of: selection) { items in
             guard !items.isEmpty else { return }
@@ -71,7 +77,6 @@ struct PhotoAttachmentView: View {
                 selection = []
             }
         }
-        if let error { Text(error).foregroundColor(.red) }
     }
 }
 
