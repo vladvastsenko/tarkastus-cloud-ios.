@@ -12,7 +12,6 @@ final class CloudAds: ObservableObject {
     private var loading = false
     private var interstitial: InterstitialAd?
     private var loadedAt: Date?
-    private var pending = false
     private let countKey = "cloudFreePDFCount"
 
     static func allowed(_ premium: CloudPremium, _ network: CloudNetwork) -> Bool {
@@ -40,12 +39,13 @@ final class CloudAds: ObservableObject {
         }
         guard !Task.isCancelled, Self.allowed(premium, network) else { return }
         privacyRequired = ConsentInformation.shared.privacyOptionsRequirementStatus == .required
-        ready = ConsentInformation.shared.canRequestAds
-        guard ready else { return }
+        guard ConsentInformation.shared.canRequestAds else { ready = false; return }
         if !started {
             await MobileAds.shared.start()
             started = true
         }
+        guard !Task.isCancelled, Self.allowed(premium, network) else { ready = false; return }
+        ready = ConsentInformation.shared.canRequestAds
         await preload(premium: premium, network: network)
     }
 
@@ -67,16 +67,17 @@ final class CloudAds: ObservableObject {
         guard Self.allowed(premium, network) else { return }
         let count = min(20, UserDefaults.standard.integer(forKey: countKey) + 1)
         UserDefaults.standard.set(count, forKey: countKey)
-        if count == 20 { pending = true }
     }
 
     // Only at the natural transition back to the main page, never during PDF generation or preview.
-    func showPending(premium: CloudPremium, network: CloudNetwork) {
-        guard pending, Self.allowed(premium, network), ready,
+    func showPending(premium: CloudPremium, network: CloudNetwork) async {
+        guard !Task.isCancelled, Self.allowed(premium, network), ready else { return }
+        await preload(premium: premium, network: network)
+        guard !Task.isCancelled else { return }
+        guard UserDefaults.standard.integer(forKey: countKey) >= 20, Self.allowed(premium, network), ready,
               ConsentInformation.shared.canRequestAds,
               let ad = interstitial, let loadedAt,
               Date().timeIntervalSince(loadedAt) < 3300 else { return }
-        pending = false
         interstitial = nil
         self.loadedAt = nil
         UserDefaults.standard.set(0, forKey: countKey)
