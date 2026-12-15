@@ -6,6 +6,8 @@ import UniformTypeIdentifiers
 struct SettingsView: View {
     @EnvironmentObject private var store: LocalReportStore
     @EnvironmentObject private var premium: CloudPremium
+    @EnvironmentObject private var network: CloudNetwork
+    @EnvironmentObject private var ads: CloudAds
     @Environment(\.dismiss) private var dismiss
     @State var settings: AppSettings
     @AppStorage("appLanguage") private var appLanguage = "en"
@@ -20,6 +22,11 @@ struct SettingsView: View {
             NavigationLink { CloudPremiumView() } label: {
                 Label(premium.hasPremium ? "Premium" : "Free", systemImage: premium.hasPremium ? "crown.fill" : "crown")
                     .foregroundStyle(premium.hasPremium ? Color.orange : Color.secondary)
+            }
+            if CloudAds.allowed(premium, network) && ads.privacyRequired {
+                Button(CloudAdsPrivacyWords.label(appLanguage)) {
+                    Task { await ads.privacyOptions(premium: premium, network: network) }
+                }
             }
             Section("Language") {
                 LanguageSettingsPicker()
