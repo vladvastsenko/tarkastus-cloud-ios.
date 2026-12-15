@@ -1,7 +1,6 @@
 import SwiftUI
 import UIKit
 import PhotosUI
-import FirebaseAuth
 import UniformTypeIdentifiers
 
 struct SettingsView: View {
@@ -9,10 +8,6 @@ struct SettingsView: View {
     @Environment(\.dismiss) private var dismiss
     @State var settings: AppSettings
     @AppStorage("biometricLock") private var biometricLock = false
-    @EnvironmentObject private var account: AccountSession
-    @State private var confirmDelete = false
-    @State private var password = ""
-    @State private var accountBusy = false
     @State private var importingBackup = false
     @State private var confirmRestore = false
     @State private var pendingBackup: PrivateBackup?
@@ -31,13 +26,7 @@ struct SettingsView: View {
             NavigationLink("General settings") { GeneralSettingsView(settings: store.archive.settings) }
             NavigationLink("Backup and synchronization") {
                 Form {
-            if account.user != nil {
-                NavigationLink("Google Drive") { DriveConnectionView() }
-            } else {
-                Button("Google Drive — sign in or register") {
-                    NotificationCenter.default.post(name: Notification.Name("RequestAccountLogin"), object: nil)
-                }
-            }
+            Link("Google Drive", destination: URL(string: "https://drive.google.com/drive/my-drive")!)
             Section("Private backup") {
                 Button("Create backup") {
                     do { backupURL = try PrivateBackup.create(store: store); backupError = "" }
@@ -52,34 +41,6 @@ struct SettingsView: View {
                 }.navigationTitle("Backup and synchronization")
             }
             Button("Back") { dismiss() }
-            if account.configured && account.user == nil {
-                Button("Sign in or register") { NotificationCenter.default.post(name: Notification.Name("RequestAccountLogin"), object: nil) }
-            }
-            if account.configured && account.user != nil {
-                Section("Account") {
-                    Text(account.user?.email ?? "")
-                    if account.user?.isEmailVerified == false {
-                        Text("Email verification is recommended but optional.").font(.caption)
-                        Button("Resend verification email") {
-                            Task { @MainActor in
-                                do { try await account.resend() }
-                                catch { store.errorMessage = AppMessage.error(error, fallback: "Authentication failed. Check your credentials and try again.") }
-                            }
-                        }
-                        Button("Check verification") {
-                            Task { @MainActor in
-                                do { try await account.refresh() }
-                                catch { store.errorMessage = AppMessage.error(error, fallback: "Authentication failed. Check your credentials and try again.") }
-                            }
-                        }
-                    }
-                    Button("Sign out") {
-                        do { try account.signOut() }
-                        catch { store.errorMessage = AppMessage.error(error, fallback: "Authentication failed. Check your credentials and try again.") }
-                    }
-                    Button("Delete account", role: .destructive) { confirmDelete = true }
-                }.disabled(accountBusy)
-            }
         }
         .fileImporter(isPresented: $importingBackup, allowedContentTypes: [.json]) { result in
             do { pendingBackup = try PrivateBackup.read(result.get()); confirmRestore = true }
@@ -99,24 +60,7 @@ struct SettingsView: View {
             Button("Cancel", role: .cancel) { pendingBackup = nil }
         } message: { Text("A recovery copy of your current archive will be saved first.") }
         .navigationTitle("Settings and synchronization")
-        .alert("Permanently delete account?", isPresented: $confirmDelete) {
-            if account.user?.providerData.contains(where: { $0.providerID == "google.com" }) != true {
-                SecureField("Password", text: $password)
-            }
-            Button("Cancel", role: .cancel) { password = "" }
-            Button("Delete account", role: .destructive) {
-                let credential = password
-                password = ""
-                accountBusy = true
-                Task { @MainActor in
-                    defer { accountBusy = false }
-                    do { try await account.deleteAccount(password: credential) }
-                    catch { store.errorMessage = AppMessage.error(error, fallback: "Authentication failed. Check your credentials and try again.") }
-                }
-            }
-        } message: {
-            Text("This deletes your login account. Local reports and shared Drive files are not deleted by this action.")
-        }
+
     }
 }
 
