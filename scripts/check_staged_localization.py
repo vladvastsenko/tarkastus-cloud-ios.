@@ -6,7 +6,7 @@ import re
 
 ROOT = Path(__file__).resolve().parents[1]
 APP = ROOT / "TarkastusCloud"
-ACTIVE = set("en fi sv nb da et lv lt ru".split())
+ACTIVE = set("en fi sv nb da et lv lt ru de".split())
 ADDITIONAL = set("fr es it de pl nl pt cs sk hu ro bg hr sl el uk".split())
 parser = argparse.ArgumentParser(description=__doc__)
 parser.add_argument("--require-complete", action="store_true")
@@ -39,7 +39,10 @@ for path in sorted((ROOT / "localization/staged").glob("android-cloud-*.json")):
             missing += len(absent)
             if args.require_complete and absent:
                 errors.append(f"{locale}/{group}: {len(absent)} keys still missing")
-        if (APP / f"{locale}.lproj").exists():
+        if locale in ACTIVE:
+            if draft["missingUI"] or draft["missingPDF"] or not (APP / f"{locale}.lproj/Localizable.strings").is_file():
+                errors.append(f"{locale}: active locale must be complete and packaged")
+        elif (APP / f"{locale}.lproj").exists():
             errors.append(f"{locale}: draft language must not be packaged before activation review")
         print(f"{locale}: UI {len(draft['ui'])}/{len(base)}, PDF {len(draft['pdf'])}/{len(pdf)}")
 if seen != ADDITIONAL:
@@ -47,7 +50,7 @@ if seen != ADDITIONAL:
 registry = (APP / "LanguageSelection.swift").read_text(encoding="utf-8")
 cases = re.search(r'enum AppLanguage[^\{]*\{\s*case\s+([^\n]+)', registry)
 if not cases or set(x.strip() for x in cases[1].split(",")) != ACTIVE:
-    errors.append("Active picker must match the nine shipped locales until activation review")
+    errors.append("Active picker must match shipped locales")
 if errors:
     raise SystemExit("\n".join(errors))
 print(f"Staged {len(seen)} locales; {missing} untranslated UI/PDF entries. Dynamic labels and rendering require separate review.")
