@@ -6,6 +6,7 @@ final class CloudPremium: ObservableObject {
     // Must match the subscription created in App Store Connect.
     static let productID = "fi.vladi.tarkastuscloud.premium.monthly"
     @Published private(set) var entitled = false
+    @Published private(set) var entitlementLoaded = false
     @Published private(set) var product: Product?
     @Published private(set) var busy = false
     @Published private(set) var message = ""
@@ -65,6 +66,7 @@ final class CloudPremium: ObservableObject {
             }
         }
         entitled = active
+        entitlementLoaded = true
         expirationTask?.cancel()
         if let latestExpiry {
             let delay = max(1, latestExpiry.timeIntervalSinceNow + 1)
