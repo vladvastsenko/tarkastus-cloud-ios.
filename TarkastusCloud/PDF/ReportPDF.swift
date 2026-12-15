@@ -9,6 +9,7 @@ enum ReportPDF {
         case section(String)
         case photos([String], Int)
         case image(String)
+        case table([String], [[String]])
     }
     static func export(_ r: InspectionReport) throws -> URL {
         func tr(_ key: String) -> String { PDFTranslation.label(key, language: r.pdfLanguage.isEmpty ? (UserDefaults.standard.string(forKey: "defaultPDFLanguage") ?? "en") : r.pdfLanguage) }
@@ -89,11 +90,7 @@ enum ReportPDF {
                     let rows = f.rows.filter { row in row.contains { filled($0) } }
                     if !rows.isEmpty {
                         if filled(label) { blocks.append(.text(label, true)) }
-                        blocks.append(.text(f.columns.joined(separator: "  |  "), true))
-                        for row in rows {
-                            let cells = Array((row + Array(repeating: "", count: f.columns.count)).prefix(f.columns.count))
-                            blocks.append(.text(cells.joined(separator: "  |  "), false))
-                        }
+                        blocks.append(.table(f.columns, rows))
                     }
                 default:
                     if f.isFilled {
@@ -144,6 +141,89 @@ enum ReportPDF {
             let size = CGSize(width: img.size.width * scale, height: img.size.height * scale)
             img.draw(in: CGRect(x: rect.midX-size.width/2, y: rect.midY-size.height/2, width: size.width, height: size.height))
         }
+        // Layout every cell with TextKit, then split tall rows over pages.
+        // Cell borders and repeated table headers are drawn on each page.
+        func cellLines(_ text: String, width: CGFloat, font: UIFont) -> [String] {
+            guard !text.isEmpty else { return [""] }
+            let storage = NSTextStorage(string: text, attributes: [.font: font])
+            let manager = NSLayoutManager()
+            let container = NSTextContainer(size: CGSize(width: width, height: .greatestFiniteMagnitude))
+            container.lineFragmentPadding = 0
+            manager.addTextContainer(container)
+            storage.addLayoutManager(manager)
+            let glyphs = manager.glyphRange(for: container)
+            var lines: [String] = []
+            manager.enumerateLineFragments(forGlyphRange: glyphs) { _, _, _, range, _ in
+                let chars = manager.characterRange(forGlyphRange: range, actualGlyphRange: nil)
+                lines.append((text as NSString).substring(with: chars).trimmingCharacters(in: .newlines))
+            }
+            return lines.isEmpty ? [""] : lines
+        }
+        func drawTable(_ columns: [String], _ rows: [[String]]) {
+            guard !columns.isEmpty else { return }
+            let cw = width / CGFloat(columns.count)
+            let lineHeight: CGFloat = 12
+            let inset: CGFloat = 4
+            let normal = UIFont.systemFont(ofSize: 9)
+            let bold = UIFont.boldSystemFont(ofSize: 9)
+            func prepare(_ cells: [String], header: Bool) -> [[String]] {
+                let font = header ? bold : normal
+                return columns.indices.map { index in
+                    cellLines(index < cells.count ? cells[index] : "", width: max(8, cw - inset * 2), font: font)
+                }
+            }
+            let header = prepare(columns, header: true)
+            let headerCount = header.map(\.count).max() ?? 1
+            let repeatHeader = headerCount <= 6
+            func drawSlice(_ cells: [[String]], start: Int, count: Int, isHeader: Bool) {
+                let h = CGFloat(count) * lineHeight + inset * 2
+                let top = reserve(h)
+                for col in columns.indices {
+                    let x = 36 + CGFloat(col) * cw
+                    let rect = CGRect(x: x, y: top, width: cw, height: h)
+                    let lines = Array(cells[col].dropFirst(start).prefix(count))
+                    pages[pages.count - 1].append {
+                        if isHeader {
+                            UIColor(white: 0.94, alpha: 1).setFill()
+                            UIRectFill(rect)
+                        }
+                        UIColor(white: 0.65, alpha: 1).setStroke()
+                        UIBezierPath(rect: rect).stroke()
+                        let attrs: [NSAttributedString.Key: Any] = [
+                            .font: isHeader ? bold : normal, .foregroundColor: UIColor.black
+                        ]
+                        for (i, line) in lines.enumerated() {
+                            (line as NSString).draw(at: CGPoint(x: x + inset, y: top + inset + CGFloat(i) * lineHeight), withAttributes: attrs)
+                        }
+                    }
+                }
+            }
+            func capacity() -> Int { max(0, Int((770 - y - inset * 2) / lineHeight)) }
+            func newTablePage() {
+                next()
+                if repeatHeader { drawSlice(header, start: 0, count: headerCount, isHeader: true) }
+            }
+            if repeatHeader && capacity() < headerCount + 2 && !pages.last!.isEmpty { next() }
+            var hStart = 0
+            while hStart < headerCount {
+                if capacity() == 0 { next() }
+                let count = min(headerCount - hStart, capacity())
+                drawSlice(header, start: hStart, count: count, isHeader: true)
+                hStart += count
+            }
+            for row in rows {
+                let cells = prepare(row, header: false)
+                let total = cells.map(\.count).max() ?? 1
+                var start = 0
+                while start < total {
+                    if capacity() == 0 { newTablePage() }
+                    let count = min(total - start, capacity())
+                    drawSlice(cells, start: start, count: count, isHeader: false)
+                    start += count
+                }
+            }
+            y += 8
+        }
         var pendingSection: String?
         var visible: [Block] = []
         for block in blocks {
@@ -152,6 +232,7 @@ enum ReportPDF {
             case let .text(value, _): guard filled(value) else { continue }
             case let .photos(paths, _): guard !paths.isEmpty else { continue }
             case let .image(path): guard filled(path), PhotoFiles.image(path) != nil else { continue }
+            case let .table(columns, rows): guard !columns.isEmpty && !rows.isEmpty else { continue }
             case .section: continue
             }
             if let title = pendingSection { visible.append(.text(title, true)); pendingSection = nil }
@@ -160,6 +241,8 @@ enum ReportPDF {
         for block in visible {
             switch block {
             case .section: continue
+            case let .table(columns, rows):
+                drawTable(columns, rows)
             case let .text(value, heading):
                 guard filled(value) else { continue }
                 let attrs: [NSAttributedString.Key: Any] = [.font: heading ? UIFont.boldSystemFont(ofSize: 15) : UIFont.systemFont(ofSize: 11)]
