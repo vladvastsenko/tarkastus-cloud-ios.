@@ -84,6 +84,11 @@ struct CloudNetworkGate<Content: View>: View {
             "es": ["Se requiere conexión a Internet", "Free requiere conexión. Vuelve a conectarte para continuar o usa Premium para trabajar sin conexión. Se conserva el borrador abierto."],
             "it": ["Connessione Internet richiesta", "Free richiede una connessione. Riconnettiti per continuare oppure usa Premium per lavorare offline. La bozza aperta viene conservata."],
             "pl": ["Wymagane połączenie z Internetem", "Free wymaga połączenia. Połącz się ponownie, aby kontynuować, lub użyj Premium do pracy offline. Otwarty szkic zostaje zachowany."],
+            "nl": ["Internetverbinding vereist", "Free vereist een verbinding. Maak opnieuw verbinding om door te gaan of gebruik Premium om offline te werken. Uw geopende concept blijft behouden."],
+            "pt": ["Ligação à Internet necessária", "Free requer uma ligação. Volte a ligar-se para continuar ou utilize Premium para trabalhar offline. O rascunho aberto é preservado."],
+            "cs": ["Je vyžadováno připojení k internetu", "Free vyžaduje připojení. Připojte se znovu nebo použijte Premium pro práci offline. Otevřený koncept zůstane zachován."],
+            "sk": ["Vyžaduje sa pripojenie k internetu", "Free vyžaduje pripojenie. Pripojte sa znova alebo použite Premium na prácu offline. Otvorený koncept zostane zachovaný."],
+            "hu": ["Internetkapcsolat szükséges", "A Free kapcsolódást igényel. Csatlakozzon újra, vagy használja a Premiumot offline munkához. A megnyitott piszkozat megmarad."],
             "de": ["Internetverbindung erforderlich", "Free benötigt eine Verbindung. Stellen Sie die Verbindung wieder her oder verwenden Sie Premium für die Offline-Arbeit. Ihr geöffneter Entwurf bleibt erhalten."],
             "lt": ["Reikalingas interneto ryšys", "Free reikia ryšio. Prisijunkite arba naudokite Premium darbui neprisijungus. Atvertas juodraštis išlieka."]
         ]
