@@ -62,7 +62,7 @@ for filename, regex, minimum in dynamic_groups:
         if len(values) != len(langs) or any(not isinstance(v, str) or not v.strip() for v in values):
             errors.append(f"{filename}: incomplete dynamic label {values[0]}")
 for filename, size in [
-    ("CloudPremium.swift", 11), ("CloudNetwork.swift", 2),
+    ("CloudPremium.swift", 12), ("CloudNetwork.swift", 2),
     ("CloudAds.swift", 1), ("LanguageSelection.swift", 3)
 ]:
     pairs = re.findall(r'^\s*"([a-z]{2})": (\[.*\]|"(?:\\.|[^"\\])*"),?$', (root / filename).read_text(encoding="utf-8"), re.M)
