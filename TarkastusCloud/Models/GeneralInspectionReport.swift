@@ -6,16 +6,16 @@ enum UniversalReportType: String, CaseIterable, Identifiable {
     case inspection, defects, handover, warranty, visit, supervision, custom, freeform
     var id: String { rawValue }
     func title(language: String) -> String {
-        let languages = ["fi", "en", "sv", "nb", "da", "et", "lv", "lt", "ru", "de"]
+        let languages = ["fi", "en", "sv", "nb", "da", "et", "lv", "lt", "ru", "de", "fr", "es"]
         let titles: [UniversalReportType: [String]] = [
-            .inspection: ["Tarkastuspöytäkirja", "Inspection report", "Besiktningsprotokoll", "Befaringsrapport", "Inspektionsrapport", "Ülevaatusakt", "Pārbaudes akts", "Patikros aktas", "Протокол осмотра", "Prüfbericht"],
-            .defects: ["Virhe- ja puuteluettelo", "Defects and deficiencies list", "Fel- och bristlista", "Feil- og mangelliste", "Fejl- og mangelliste", "Puuduste nimekiri", "Defektu saraksts", "Defektų sąrašas", "Перечень дефектов", "Mängelliste"],
-            .handover: ["Vastaanottotarkastus", "Handover inspection", "Slutbesiktning", "Overtakelsesbefaring", "Afleveringsforretning", "Vastuvõtuakt", "Pieņemšanas pārbaude", "Priėmimo patikra", "Приёмочная проверка", "Abnahmeprüfung"],
-            .warranty: ["Takuutarkastus", "Warranty inspection", "Garantibesiktning", "Garantibefaring", "Garantieftersyn", "Garantiikontroll", "Garantijas pārbaude", "Garantinė patikra", "Гарантийная проверка", "Gewährleistungsprüfung"],
-            .visit: ["Työmaakäyntiraportti", "Site visit report", "Byggplatsbesöksrapport", "Byggeplassrapport", "Byggepladsrapport", "Objekti külastuse aruanne", "Objekta apmeklējuma pārskats", "Objekto vizito ataskaita", "Отчёт о посещении объекта", "Baustellenbesuchsbericht"],
-            .supervision: ["Valvontapöytäkirja", "Supervision report", "Kontrollprotokoll", "Kontrollrapport", "Kontrolrapport", "Järelevalveakt", "Uzraudzības protokols", "Priežiūros protokolas", "Протокол строительного контроля", "Überwachungsbericht"],
-            .custom: ["Oma raportti", "Custom report", "Egen rapport", "Egen rapport", "Egen rapport", "Oma aruanne", "Pielāgots pārskats", "Individuali ataskaita", "Собственный отчёт", "Individueller Bericht"],
-            .freeform: ["Vapaamuotoinen asiakirja", "Free-form document", "Dokument i fri form", "Dokument i fri form", "Dokument i fri form", "Vabas vormis dokument", "Brīvas formas dokuments", "Laisvos formos dokumentas", "Свободная форма документа", "Freiformdokument"]
+            .inspection: ["Tarkastuspöytäkirja", "Inspection report", "Besiktningsprotokoll", "Befaringsrapport", "Inspektionsrapport", "Ülevaatusakt", "Pārbaudes akts", "Patikros aktas", "Протокол осмотра", "Prüfbericht","Rapport d’inspection","Informe de inspección"],
+            .defects: ["Virhe- ja puuteluettelo", "Defects and deficiencies list", "Fel- och bristlista", "Feil- og mangelliste", "Fejl- og mangelliste", "Puuduste nimekiri", "Defektu saraksts", "Defektų sąrašas", "Перечень дефектов", "Mängelliste","Liste des défauts et réserves","Lista de defectos y deficiencias"],
+            .handover: ["Vastaanottotarkastus", "Handover inspection", "Slutbesiktning", "Overtakelsesbefaring", "Afleveringsforretning", "Vastuvõtuakt", "Pieņemšanas pārbaude", "Priėmimo patikra", "Приёмочная проверка", "Abnahmeprüfung","Inspection de réception","Inspección de recepción"],
+            .warranty: ["Takuutarkastus", "Warranty inspection", "Garantibesiktning", "Garantibefaring", "Garantieftersyn", "Garantiikontroll", "Garantijas pārbaude", "Garantinė patikra", "Гарантийная проверка", "Gewährleistungsprüfung","Inspection de garantie","Inspección de garantía"],
+            .visit: ["Työmaakäyntiraportti", "Site visit report", "Byggplatsbesöksrapport", "Byggeplassrapport", "Byggepladsrapport", "Objekti külastuse aruanne", "Objekta apmeklējuma pārskats", "Objekto vizito ataskaita", "Отчёт о посещении объекта", "Baustellenbesuchsbericht","Rapport de visite de chantier","Informe de visita de obra"],
+            .supervision: ["Valvontapöytäkirja", "Supervision report", "Kontrollprotokoll", "Kontrollrapport", "Kontrolrapport", "Järelevalveakt", "Uzraudzības protokols", "Priežiūros protokolas", "Протокол строительного контроля", "Überwachungsbericht","Rapport de suivi","Informe de supervisión"],
+            .custom: ["Oma raportti", "Custom report", "Egen rapport", "Egen rapport", "Egen rapport", "Oma aruanne", "Pielāgots pārskats", "Individuali ataskaita", "Собственный отчёт", "Individueller Bericht","Rapport personnalisé","Informe personalizado"],
+            .freeform: ["Vapaamuotoinen asiakirja", "Free-form document", "Dokument i fri form", "Dokument i fri form", "Dokument i fri form", "Vabas vormis dokument", "Brīvas formas dokuments", "Laisvos formos dokumentas", "Свободная форма документа", "Freiformdokument","Document de forme libre","Documento de formato libre"]
         ]
         let index = languages.firstIndex(of: String(language.split(separator: "-").first ?? "en")) ?? 1
         return titles[self]?[index] ?? rawValue
@@ -112,18 +112,18 @@ struct GeneralReportPhoto: Codable, Equatable {
 enum UniversalEditorLabel {
     case title, settings, fields, fieldName, fieldValue, addField, remove, fieldHeading
     func text(_ language: String) -> String {
-        let languages = ["fi", "en", "sv", "nb", "da", "et", "lv", "lt", "ru", "de"]
+        let languages = ["fi", "en", "sv", "nb", "da", "et", "lv", "lt", "ru", "de", "fr", "es"]
         let index = languages.firstIndex(of: String(language.split(separator: "-").first ?? "en")) ?? 1
         let values: [String]
         switch self {
-        case .title: values = ["Asiakirjan otsikko", "Document title", "Dokumentets titel", "Dokumenttittel", "Dokumenttitel", "Dokumendi pealkiri", "Dokumenta nosaukums", "Dokumento pavadinimas", "Название документа", "Dokumenttitel"]
-        case .settings: values = ["Käytä asetuksia", "Use settings", "Använd inställningar", "Bruk innstillinger", "Brug indstillinger", "Kasuta seadeid", "Izmantot iestatījumus", "Naudoti nustatymus", "Использовать настройки", "Einstellungen verwenden"]
-        case .fields: values = ["Omat lisäkentät", "Custom fields", "Egna fält", "Egne felt", "Egne felter", "Oma väljad", "Pielāgotie lauki", "Pasirinktiniai laukai", "Собственные поля", "Benutzerdefinierte Felder"]
-        case .fieldName: values = ["Kentän nimi", "Field name", "Fältnamn", "Feltnavn", "Feltnavn", "Välja nimi", "Lauka nosaukums", "Lauko pavadinimas", "Название поля", "Feldname"]
-        case .fieldValue: values = ["Arvo", "Value", "Värde", "Verdi", "Værdi", "Väärtus", "Vērtība", "Reikšmė", "Значение", "Wert"]
-        case .addField: values = ["Lisää kenttä", "Add field", "Lägg till fält", "Legg til felt", "Tilføj felt", "Lisa väli", "Pievienot lauku", "Pridėti lauką", "Добавить поле", "Feld hinzufügen"]
-        case .remove: values = ["Poista", "Delete", "Ta bort", "Slett", "Slet", "Kustuta", "Dzēst", "Pašalinti", "Удалить", "Löschen"]
-        case .fieldHeading: values = ["PDF-otsikko", "PDF section title", "PDF-avsnittets titel", "PDF-seksjonstittel", "PDF-afsnitstitel", "PDF-jaotise pealkiri", "PDF sadaļas nosaukums", "PDF skyriaus pavadinimas", "Заголовок раздела PDF", "PDF-Abschnittsüberschrift"]
+        case .title: values = ["Asiakirjan otsikko", "Document title", "Dokumentets titel", "Dokumenttittel", "Dokumenttitel", "Dokumendi pealkiri", "Dokumenta nosaukums", "Dokumento pavadinimas", "Название документа", "Dokumenttitel","Titre du document","Título del documento"]
+        case .settings: values = ["Käytä asetuksia", "Use settings", "Använd inställningar", "Bruk innstillinger", "Brug indstillinger", "Kasuta seadeid", "Izmantot iestatījumus", "Naudoti nustatymus", "Использовать настройки", "Einstellungen verwenden","Utiliser les paramètres","Usar ajustes"]
+        case .fields: values = ["Omat lisäkentät", "Custom fields", "Egna fält", "Egne felt", "Egne felter", "Oma väljad", "Pielāgotie lauki", "Pasirinktiniai laukai", "Собственные поля", "Benutzerdefinierte Felder","Champs personnalisés","Campos personalizados"]
+        case .fieldName: values = ["Kentän nimi", "Field name", "Fältnamn", "Feltnavn", "Feltnavn", "Välja nimi", "Lauka nosaukums", "Lauko pavadinimas", "Название поля", "Feldname","Nom du champ","Nombre del campo"]
+        case .fieldValue: values = ["Arvo", "Value", "Värde", "Verdi", "Værdi", "Väärtus", "Vērtība", "Reikšmė", "Значение", "Wert","Valeur","Valor"]
+        case .addField: values = ["Lisää kenttä", "Add field", "Lägg till fält", "Legg til felt", "Tilføj felt", "Lisa väli", "Pievienot lauku", "Pridėti lauką", "Добавить поле", "Feld hinzufügen","Ajouter un champ","Añadir campo"]
+        case .remove: values = ["Poista", "Delete", "Ta bort", "Slett", "Slet", "Kustuta", "Dzēst", "Pašalinti", "Удалить", "Löschen","Supprimer","Eliminar"]
+        case .fieldHeading: values = ["PDF-otsikko", "PDF section title", "PDF-avsnittets titel", "PDF-seksjonstittel", "PDF-afsnitstitel", "PDF-jaotise pealkiri", "PDF sadaļas nosaukums", "PDF skyriaus pavadinimas", "Заголовок раздела PDF", "PDF-Abschnittsüberschrift","Titre de section PDF","Título de sección PDF"]
         }
         return values[index]
     }
