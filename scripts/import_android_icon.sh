@@ -1,10 +1,15 @@
 #!/bin/bash
 set -euo pipefail
-source_image="${1:?Supply the original Android tarkastus_cloud_icon.jpg}"
+icon="${1:?Supply the Android launcher PNG}"
+welcome="${2:?Supply the Android welcome PNG}"
 root="$(cd "$(dirname "$0")/.." && pwd)"
-dest="$root/TarkastusCloud/Assets.xcassets/AppIcon.appiconset"
-mkdir -p "$dest"
-sips -s format png -z 1024 1024 "$source_image" --out "$dest/AppIcon.png" >/dev/null
-printf '%s\n' '{"images":[{"filename":"AppIcon.png","idiom":"universal","platform":"ios","size":"1024x1024"}],"info":{"author":"xcode","version":1}}' > "$dest/Contents.json"
-printf '%s\n' '{"info":{"author":"xcode","version":1}}' > "$root/TarkastusCloud/Assets.xcassets/Contents.json"
-echo "Original Android artwork imported. Set ASSETCATALOG_COMPILER_APPICON_NAME to AppIcon in project.yml if not already set."
+assets="$root/TarkastusCloud/Assets.xcassets"
+mkdir -p "$assets/AppIcon.appiconset" "$assets/CloudHeaderIcon.imageset" "$assets/CloudWelcome.imageset"
+swift "$root/scripts/opaque_icon.swift" "$icon" "$assets/AppIcon.appiconset/AppIcon.png"
+cp "$icon" "$assets/CloudHeaderIcon.imageset/icon.png"
+cp "$welcome" "$assets/CloudWelcome.imageset/welcome.png"
+printf '%s\n' '{"images":[{"filename":"AppIcon.png","idiom":"universal","platform":"ios","size":"1024x1024"}],"info":{"author":"xcode","version":1}}' > "$assets/AppIcon.appiconset/Contents.json"
+printf '%s\n' '{"images":[{"filename":"icon.png","idiom":"universal"}],"info":{"author":"xcode","version":1}}' > "$assets/CloudHeaderIcon.imageset/Contents.json"
+printf '%s\n' '{"images":[{"filename":"welcome.png","idiom":"universal"}],"info":{"author":"xcode","version":1}}' > "$assets/CloudWelcome.imageset/Contents.json"
+printf '%s\n' '{"info":{"author":"xcode","version":1}}' > "$assets/Contents.json"
+echo "Android Cloud artwork imported."
