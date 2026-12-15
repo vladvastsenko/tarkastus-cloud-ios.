@@ -1,5 +1,4 @@
 import SwiftUI
-import GoogleSignIn
 
 @main
 struct TarkastusCloudApp: App {
@@ -7,15 +6,11 @@ struct TarkastusCloudApp: App {
     var body: some Scene {
         WindowGroup {
             LanguageGate {
-            AccountGate {
             BiometricGate {
             NavigationStack {
                 ScrollView {
                     VStack(alignment: .leading, spacing: 24) {
                         Text("Choose the type of report to create.").font(.title3)
-                        NavigationLink { ReportDraftView(report: InspectionReport()) } label: {
-                            Text("Valvontapöytäkirja").frame(maxWidth: .infinity).padding(.vertical, 10)
-                        }.buttonStyle(.borderedProminent)
                         NavigationLink { GeneralDraftView(report: GeneralInspectionReport()) } label: {
                             Text("Tarkastuspöytäkirja").frame(maxWidth: .infinity).padding(.vertical, 10)
                         }.buttonStyle(.borderedProminent)
@@ -27,11 +22,6 @@ struct TarkastusCloudApp: App {
                             List {
                     NavigationLink("PDF") { PDFArchiveView() }
                     Section("Mallit") {
-                        ForEach(store.archive.waterproofing.filter { !$0.templateName.isEmpty }, id: \.id) { template in
-                            NavigationLink(template.templateName) {
-                                ReportDraftView(report: newDraft(template))
-                            }
-                        }
                         ForEach(store.archive.general.filter { !$0.templateName.isEmpty }, id: \.id) { template in
                             NavigationLink(template.templateName) {
                                 GeneralDraftView(report: newDraft(template))
@@ -39,9 +29,6 @@ struct TarkastusCloudApp: App {
                         }
                     }
                     Section("Tallennetut") {
-                        ForEach(store.archive.waterproofing.filter { $0.templateName.isEmpty }, id: \.id) { report in
-                            NavigationLink(report.siteAddress.isEmpty ? report.createdAt : report.siteAddress) { ReportDraftView(report: report) }
-                        }
                         ForEach(store.archive.general.filter { $0.templateName.isEmpty }, id: \.id) { report in
                             NavigationLink(report.siteAddress.isEmpty ? report.createdAt : report.siteAddress) { GeneralDraftView(report: report) }
                         }
@@ -52,7 +39,7 @@ struct TarkastusCloudApp: App {
                     }
                 }
                 .navigationTitle("Tarkastus")
-                .tint(Color(red: 0.384, green: 0.294, blue: 0.620))
+                .tint(Color(red: 0.12, green: 0.37, blue: 0.72))
                 .toolbar { NavigationLink(destination: SettingsView(settings: store.archive.settings)) { Image(systemName: "gearshape") } }
                 .environmentObject(store)
                 .alert("Error", isPresented: Binding(get: { store.errorMessage != nil }, set: { if !$0 { store.errorMessage = nil } })) {
@@ -61,8 +48,6 @@ struct TarkastusCloudApp: App {
             }
             }
             }
-            }
-            .onOpenURL { url in _ = GIDSignIn.sharedInstance.handle(url) }
         }
     }
 }
