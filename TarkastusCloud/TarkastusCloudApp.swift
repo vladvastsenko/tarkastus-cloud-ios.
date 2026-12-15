@@ -6,7 +6,7 @@ struct TarkastusCloudApp: App {
     @AppStorage("appLanguage") private var appLanguage = "en"
     var body: some Scene {
         WindowGroup {
-            LanguageGate {
+            LanguageGate(personalName: store.archive.settings.inspectorName) {
             BiometricGate {
             NavigationStack {
                 ScrollView {
@@ -52,8 +52,15 @@ struct TarkastusCloudApp: App {
                         } label: { Image(systemName: "folder") }
                     }
                 }
-                .navigationTitle("Tarkastus")
-                .tint(Color(red: 0.12, green: 0.37, blue: 0.72))
+                .navigationTitle("")
+                .navigationBarTitleDisplayMode(.inline)
+                .toolbar {
+                    ToolbarItem(placement: .principal) {
+                        Image("CloudHeaderIcon").resizable().scaledToFit().frame(width: 34, height: 34)
+                            .accessibilityLabel(Text("Tarkastus Cloud"))
+                    }
+                }
+                .tint(CloudBrand.accent)
                 .toolbar { NavigationLink(destination: SettingsView(settings: store.archive.settings)) { Image(systemName: "gearshape") } }
                 .environmentObject(store)
                 .alert("Error", isPresented: Binding(get: { store.errorMessage != nil }, set: { if !$0 { store.errorMessage = nil } })) {
