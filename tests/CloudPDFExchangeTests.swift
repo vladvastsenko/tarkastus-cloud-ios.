@@ -19,6 +19,26 @@ struct CloudPDFExchangeTests {
         precondition(!p.isPDF("photo.jpg"))
         precondition(p.validPDF(Data("%PDF-1.7".utf8)))
         precondition(!p.validPDF(Data("not a PDF".utf8)))
+        let fm = FileManager.default
+        let root = fm.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        do {
+            try fm.createDirectory(at: root, withIntermediateDirectories: true)
+            defer { try? fm.removeItem(at: root) }
+            let first = Data("%PDF-1.7 first".utf8)
+            let second = Data("%PDF-1.7 second".utf8)
+            let a = try p.storeSnapshot(first, name: "Report/site", directory: root)
+            let b = try p.storeSnapshot(second, name: "Report/site", directory: root)
+            precondition(a.lastPathComponent == "Report_site.pdf")
+            precondition(b.lastPathComponent == "Report_site_2.pdf")
+            let original = try Data(contentsOf: a)
+            precondition(original == first)
+            let next = try Data(contentsOf: b)
+            precondition(next == second)
+            let long = try p.storeSnapshot(first, name: String(repeating: "α", count: 300), directory: root)
+            precondition(long.lastPathComponent.utf8.count < 255)
+            let names = try fm.contentsOfDirectory(atPath: root.path)
+            precondition(names.allSatisfy(p.isPDF))
+        } catch { fatalError("PDF snapshot test failed: \(error)") }
         print("Shared PDF exchange policy OK")
     }
 }
