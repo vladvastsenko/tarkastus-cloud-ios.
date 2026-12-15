@@ -5,6 +5,7 @@ import UniformTypeIdentifiers
 
 struct SettingsView: View {
     @EnvironmentObject private var store: LocalReportStore
+    @EnvironmentObject private var premium: CloudPremium
     @Environment(\.dismiss) private var dismiss
     @State var settings: AppSettings
     @AppStorage("appLanguage") private var appLanguage = "en"
@@ -16,6 +17,10 @@ struct SettingsView: View {
     @State private var backupError = ""
     var body: some View {
         Form {
+            NavigationLink { CloudPremiumView() } label: {
+                Label(premium.hasPremium ? "Premium" : "Free", systemImage: premium.hasPremium ? "crown.fill" : "crown")
+                    .foregroundStyle(premium.hasPremium ? Color.orange : Color.secondary)
+            }
             Section("Language") {
                 LanguageSettingsPicker()
                 PDFLanguagePicker()
