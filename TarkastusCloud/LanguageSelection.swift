@@ -154,25 +154,28 @@ struct LanguageGate<Content: View>: View {
 }
 
 private struct CloudWelcomeLayout<Footer: View>: View {
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @ViewBuilder var footer: () -> Footer
     var body: some View {
         GeometryReader { geo in
-            let landscape = geo.size.width > geo.size.height
-            Group {
-                if landscape {
-                    HStack(spacing: 16) {
-                        artwork.frame(width: geo.size.width * 0.46)
-                        footer().frame(maxWidth: 360)
-                    }
-                } else {
-                    VStack(spacing: 12) {
-                        artwork.frame(maxHeight: .infinity)
-                        footer().frame(maxWidth: 360)
+            let horizontal = geo.size.width > geo.size.height && geo.size.width >= 580 && !dynamicTypeSize.isAccessibilitySize
+            ScrollView {
+                Group {
+                    if horizontal {
+                        HStack(spacing: 16) {
+                            artwork.frame(width: min(geo.size.width * 0.44, 500))
+                            footer().frame(maxWidth: 360)
+                        }
+                    } else {
+                        VStack(spacing: 16) {
+                            artwork.frame(maxHeight: min(geo.size.height * 0.55, 500))
+                            footer().frame(maxWidth: 360)
+                        }
                     }
                 }
+                .padding(16)
+                .frame(maxWidth: .infinity, minHeight: max(0, geo.size.height))
             }
-            .padding(16)
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
         .foregroundStyle(CloudBrand.ink)
         .background(
