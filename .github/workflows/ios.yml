@@ -12,6 +12,9 @@ on:
     branches: [main]
 permissions:
   contents: read
+concurrency:
+  group: ios-${{ github.event_name }}-${{ github.event_name == 'workflow_dispatch' && github.run_id || github.ref }}
+  cancel-in-progress: true
 jobs:
   build:
     runs-on: macos-15
@@ -25,6 +28,10 @@ jobs:
         run: |
           swiftc TarkastusCloud/Cloud/CloudPDFExchangePolicy.swift tests/CloudPDFExchangeTests.swift -o "$RUNNER_TEMP/cloud-pdf-exchange-tests"
           "$RUNNER_TEMP/cloud-pdf-exchange-tests"
+      - name: Test backup restore safety
+        run: |
+          swiftc TarkastusCloud/Cloud/CloudPDFExchangePolicy.swift TarkastusCloud/Storage/BackupRestorePolicy.swift tests/BackupRestorePolicyTests.swift -o "$RUNNER_TEMP/cloud-backup-restore-tests"
+          "$RUNNER_TEMP/cloud-backup-restore-tests"
       - name: Check removed account dependencies
         run: |
           if git grep -nE 'import Firebase[A-Za-z]*|AccountSession|AccountGate|DriveConnectionView|AuthErrorDomain|AuthErrorCode' -- 'TarkastusCloud/*.swift' 'project.yml'; then
