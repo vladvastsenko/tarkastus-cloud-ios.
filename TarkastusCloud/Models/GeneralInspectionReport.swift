@@ -25,9 +25,11 @@ enum UniversalReportType: String, CaseIterable, Identifiable {
 struct GeneralInspectionReport: Codable, Equatable {
     var reportType: String? = nil
     var documentTitle: String? = nil
+    var customSections: [CloudCustomSection]? = nil
     var useSharedSettings: Bool? = nil
     var kind: UniversalReportType { UniversalReportType(rawValue: reportType ?? "") ?? .inspection }
-    var includesSharedSettings: Bool { kind != .freeform || useSharedSettings == true }
+    var includesSharedSettings: Bool { (kind != .freeform && kind != .custom) || useSharedSettings == true }
+    var customRequiredFieldsFilled: Bool { (customSections ?? []).flatMap(\.fields).allSatisfy { !$0.required || $0.isFilled } }
     func title(language: String) -> String {
         let custom = (documentTitle ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
         return custom.isEmpty ? kind.title(language: language) : custom
