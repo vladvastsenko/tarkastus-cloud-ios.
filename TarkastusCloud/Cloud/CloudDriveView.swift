@@ -4,6 +4,7 @@ import UIKit
 
 // The Google session authorizes Drive only. No Tarkastus user account is created.
 struct CloudDriveView: View {
+    @EnvironmentObject private var premium: CloudPremium
     private let scope = "https://www.googleapis.com/auth/drive"
     @AppStorage("cloudPDFCompanyBindingV1") private var binding = Data()
     @State private var email = ""
@@ -26,6 +27,7 @@ struct CloudDriveView: View {
     var body: some View {
         Form {
 #if DEBUG
+            if premium.canUseDrive {
             Section("Google Drive") {
                 if connected { Text(email) }
                 Button("Connect Google Drive") { connect() }
@@ -71,6 +73,9 @@ struct CloudDriveView: View {
             }
             if busy { ProgressView() }
             if !notice.isEmpty { Text(notice) }
+            } else {
+                NavigationLink { CloudPremiumView() } label: { Label { Text(verbatim: "Premium") } icon: { Image(systemName: "crown") } }
+            }
 #else
             Section("Google Drive") {
                 Link(AppMessage.text("Open Google Drive"), destination: URL(string: "https://drive.google.com/drive/my-drive")!)
@@ -81,6 +86,7 @@ struct CloudDriveView: View {
         .disabled(busy)
 #if DEBUG
         .task {
+            guard premium.canUseDrive else { return }
             folderInput = bound?.folder ?? ""
             if let current = GIDSignIn.sharedInstance.currentUser {
                 email = current.profile?.email ?? ""
@@ -130,7 +136,8 @@ struct CloudDriveView: View {
     }
 
     private func client() async throws -> (DriveClient, String) {
-        guard let user = GIDSignIn.sharedInstance.currentUser,
+        guard premium.canUseDrive,
+              let user = GIDSignIn.sharedInstance.currentUser,
               user.grantedScopes?.contains(scope) == true else {
             throw DriveError.invalidResponse
         }
@@ -181,6 +188,7 @@ struct CloudDriveView: View {
                 // Persist before the first transfer; a failed/partial sync must not allow cross-company upload.
                 binding = try JSONEncoder().encode(CompanyBinding(identity: identity, folder: folder.id, name: folder.name))
             }
+            guard premium.canUseDrive else { throw DriveError.invalidResponse }
             notice = try await PDFSync.sync(client: client, company: folder.id, account: identity)
         }
     }
@@ -203,7 +211,7 @@ struct CloudDriveView: View {
     }
 
     private func run(_ action: @escaping @MainActor () async throws -> Void) {
-        guard !busy else { return }
+        guard !busy, premium.canUseDrive else { return }
         busy = true
         notice = ""
         Task { @MainActor in
