@@ -124,6 +124,12 @@ enum CloudAdsPrivacyWords {
             "cs": "Nastavení soukromí reklam",
             "sk": "Nastavenia súkromia reklám",
             "hu": "Hirdetési adatvédelmi beállítások",
+            "ro": "Opțiuni de confidențialitate pentru reclame",
+            "bg": "Настройки за поверителност на рекламите",
+            "hr": "Postavke privatnosti oglasa",
+            "sl": "Nastavitve zasebnosti oglasov",
+            "el": "Επιλογές απορρήτου διαφημίσεων",
+            "uk": "Налаштування конфіденційності реклами",
             "de": "Datenschutzeinstellungen für Werbung",
             "lt": "Reklamų privatumo nustatymai"
         ]
