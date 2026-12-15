@@ -55,10 +55,10 @@ jobs:
           test -d build/Build/Products/Debug-iphonesimulator/TarkastusCloud.app
           test ! -f build/Build/Products/Debug-iphonesimulator/TarkastusCloud.app/GoogleService-Info.plist
       - name: Compile for physical iPhone (unsigned)
-        if: github.event_name == 'workflow_dispatch' && inputs.device_build
+        if: (github.event_name == 'workflow_dispatch' && inputs.device_build) || (github.event_name == 'pull_request' && github.head_ref == 'work/universal-cloud-ios' && github.event.pull_request.head.repo.full_name == github.repository)
         run: xcodebuild -project TarkastusCloud.xcodeproj -scheme TarkastusCloud -configuration Debug -sdk iphoneos -destination 'generic/platform=iOS' CODE_SIGNING_ALLOWED=NO -derivedDataPath device-build build
       - name: Package unsigned IPA
-        if: github.event_name == 'workflow_dispatch' && inputs.device_build
+        if: (github.event_name == 'workflow_dispatch' && inputs.device_build) || (github.event_name == 'pull_request' && github.head_ref == 'work/universal-cloud-ios' && github.event.pull_request.head.repo.full_name == github.repository)
         run: |
           set -euo pipefail
           app=device-build/Build/Products/Debug-iphoneos/TarkastusCloud.app
@@ -77,8 +77,8 @@ jobs:
           (cd package && zip -qry ../dist/TarkastusCloud-unsigned.ipa Payload)
           unzip -tq dist/TarkastusCloud-unsigned.ipa
       - uses: actions/upload-artifact@v4
-        if: github.event_name == 'workflow_dispatch' && inputs.device_build && hashFiles('dist/TarkastusCloud-unsigned.ipa') != ''
+        if: ((github.event_name == 'workflow_dispatch' && inputs.device_build) || (github.event_name == 'pull_request' && github.head_ref == 'work/universal-cloud-ios' && github.event.pull_request.head.repo.full_name == github.repository)) && hashFiles('dist/TarkastusCloud-unsigned.ipa') != ''
         with:
           name: TarkastusCloud-unsigned
           path: dist/TarkastusCloud-unsigned.ipa
-          retention-days: 3
+          retention-days: 14
