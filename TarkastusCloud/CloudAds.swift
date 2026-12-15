@@ -115,6 +115,7 @@ enum CloudAdsPrivacyWords {
             "nb": "Personverninnstillinger for annonser",
             "da": "Privatlivsindstillinger for annoncer",
             "lv": "Reklāmu konfidencialitātes iestatījumi",
+            "de": "Datenschutzeinstellungen für Werbung",
             "lt": "Reklamų privatumo nustatymai"
         ]
         return translations[language] ?? translations["en"]!
