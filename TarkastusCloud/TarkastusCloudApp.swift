@@ -28,6 +28,7 @@ struct TarkastusCloudApp: App {
                             List {
                     NavigationLink("PDF") { PDFArchiveView() }
                     Section("Mallit") {
+                        CloudTemplateTransferView(language: appLanguage)
                         ForEach(store.archive.general.filter { !$0.templateName.isEmpty }, id: \.id) { template in
                             NavigationLink(template.templateName) {
                                 GeneralDraftView(report: newDraft(template))
