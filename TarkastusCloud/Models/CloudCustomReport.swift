@@ -48,6 +48,12 @@ struct CloudCustomField: Codable, Equatable, Identifiable {
     var value = ""
     var attachments: [String] = []
     var rows: [[String]] = []
+    // Optional for decoding earlier iOS records. Android exports these values.
+    var photoColumns: Int? = nil
+    var photoRows: Int? = nil
+    var separatePhotoPages: Bool? = nil
+    var gridColumns: Int { min(4, max(1, photoColumns ?? 2)) }
+    var gridRows: Int { min(6, max(1, photoRows ?? 2)) }
     var options: [String] {
         var seen = Set<String>()
         return optionText.components(separatedBy: .newlines)
