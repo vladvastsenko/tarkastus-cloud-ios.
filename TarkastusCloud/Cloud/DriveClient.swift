@@ -193,6 +193,26 @@ struct DriveClient {
         let data = try await request(base + "/files", query: [.init(name: "fields", value: "id,name,mimeType"), .init(name: "supportsAllDrives", value: "true")], method: "POST", body: body, type: "application/json")
         return try JSONDecoder().decode(DriveItem.self, from: data).id
     }
+    // Rename only the newly uploaded staging file. Never replace another document.
+    func publishStagedPDF(id: String, parent: String, pendingName: String, finalName: String) async throws {
+        guard CloudPDFExchangePolicy.isPDF(finalName),
+              pendingName.hasPrefix("tarkastus-pending-"),
+              id.range(of: "^[A-Za-z0-9_-]+$", options: .regularExpression) != nil else {
+            throw DriveError.invalidName
+        }
+        let items = try await children(of: parent)
+        guard items.contains(where: { $0.id == id && $0.name == pendingName && $0.mimeType == "application/pdf" }),
+              !items.contains(where: { $0.name == finalName }) else { throw DriveError.ambiguousName }
+        let body = try JSONSerialization.data(withJSONObject: ["name": finalName])
+        let response = try await request(base + "/files/" + id, query: [
+            .init(name: "supportsAllDrives", value: "true"),
+            .init(name: "fields", value: "id,name,mimeType")
+        ], method: "PATCH", body: body, type: "application/json")
+        let result = try JSONDecoder().decode(DriveItem.self, from: response)
+        guard result.id == id, result.name == finalName else { throw DriveError.invalidResponse }
+        let matches = try await children(of: parent).filter { $0.name == finalName }
+        guard matches.count == 1, matches.first?.id == id else { throw DriveError.ambiguousName }
+    }
     func upload(name: String, parent: String, data: Data, mimeType: String, existingID: String? = nil) async throws -> String {
         guard !name.isEmpty, !name.contains("/"), name != ".", name != ".." else { throw DriveError.invalidName }
         let boundary = "tarkastus-" + UUID().uuidString
