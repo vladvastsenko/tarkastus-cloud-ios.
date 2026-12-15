@@ -1,7 +1,7 @@
 from pathlib import Path
 import re, json
 root = Path("TarkastusCloud")
-langs = "en fi et sv nb da lv lt ru de".split()
+langs = "en fi et sv nb da lv lt ru de fr es".split()
 errors = []
 tables = {}
 pattern = re.compile(r'^\s*("(?:\\.|[^"\\])*")\s*=\s*("(?:\\.|[^"\\])*");\s*$')
