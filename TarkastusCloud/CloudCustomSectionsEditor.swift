@@ -24,6 +24,17 @@ struct CloudCustomSectionsEditor: View {
                                 field.clearValue()
                                 field.optionText = ""
                             }
+                            if field.kind == .photos {
+                                Picker(CloudPDFWords.columns(language), selection: Binding(
+                                    get: { field.gridColumns }, set: { field.photoColumns = $0 }
+                                )) { ForEach(1...4, id: \.self) { Text(String($0)).tag($0) } }
+                                Picker(CloudPDFWords.rows(language), selection: Binding(
+                                    get: { field.gridRows }, set: { field.photoRows = $0 }
+                                )) { ForEach(1...6, id: \.self) { Text(String($0)).tag($0) } }
+                                Toggle(CloudPDFWords.separate(language), isOn: Binding(
+                                    get: { field.separatePhotoPages ?? false }, set: { field.separatePhotoPages = $0 }
+                                ))
+                            }
                             if field.kind != .heading {
                                 Toggle(CloudCustomWords.required(language), isOn: $field.required)
                             }
