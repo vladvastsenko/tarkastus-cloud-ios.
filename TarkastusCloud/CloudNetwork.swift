@@ -80,6 +80,8 @@ struct CloudNetworkGate<Content: View>: View {
             "nb": ["Internettforbindelse kreves", "Free krever tilkobling. Koble til igjen eller bruk Premium for frakoblet arbeid. Det åpne utkastet beholdes."],
             "da": ["Internetforbindelse påkrævet", "Free kræver forbindelse. Tilslut igen eller brug Premium til offlinearbejde. Det åbne kladde bevares."],
             "lv": ["Nepieciešams interneta savienojums", "Free nepieciešams savienojums. Atjaunojiet savienojumu vai izmantojiet Premium darbam bezsaistē. Atvērtais melnraksts tiek saglabāts."],
+            "fr": ["Connexion Internet requise", "Free nécessite une connexion. Reconnectez-vous pour continuer ou utilisez Premium pour travailler hors ligne. Votre brouillon ouvert est conservé."],
+            "es": ["Se requiere conexión a Internet", "Free requiere conexión. Vuelve a conectarte para continuar o usa Premium para trabajar sin conexión. Se conserva el borrador abierto."],
             "de": ["Internetverbindung erforderlich", "Free benötigt eine Verbindung. Stellen Sie die Verbindung wieder her oder verwenden Sie Premium für die Offline-Arbeit. Ihr geöffneter Entwurf bleibt erhalten."],
             "lt": ["Reikalingas interneto ryšys", "Free reikia ryšio. Prisijunkite arba naudokite Premium darbui neprisijungus. Atvertas juodraštis išlieka."]
         ]
