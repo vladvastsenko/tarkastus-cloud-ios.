@@ -256,6 +256,7 @@ struct GeneralDraftView: View {
     @EnvironmentObject private var store: LocalReportStore
     @AppStorage("appLanguage") private var appLanguage = "en"
     @State private var exported: URL?
+    @State private var exportedReport: GeneralInspectionReport?
     @State private var previewItem: CloudPDFPreviewItem?
     @State private var templateName = ""
     @State var report: GeneralInspectionReport
@@ -418,14 +419,13 @@ struct GeneralDraftView: View {
                     }
                     applySettings()
                     guard store.save(report) else { return }
-                    do { exported = try ReportPDF.export(report) }
+                    do { exported = try ReportPDF.export(report); exportedReport = report }
                     catch { store.errorMessage = AppMessage.error(error, fallback: "Local file operation failed.") }
                 }
-                if let exported { ShareLink(item: exported) { Label("Jaa PDF", systemImage: "square.and.arrow.up") } }
+                if let exported, exportedReport == report { ShareLink(item: exported) { Label("Jaa PDF", systemImage: "square.and.arrow.up") } }
             }.padding().frame(maxWidth: .infinity).background(.regularMaterial)
         }
         .sheet(item: $previewItem) { item in CloudPDFPreview(url: item.url, language: appLanguage) }
-        .onChange(of: report) { _ in exported = nil }
         .onAppear {
             if report.kind == .custom {
                 if report.customSections == nil {
