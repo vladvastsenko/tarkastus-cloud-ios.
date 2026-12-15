@@ -12,13 +12,12 @@ enum CloudPDFExchangePolicy {
             !lower.hasPrefix(".") &&
             !lower.hasPrefix("tarkastus-pending-") &&
             !lower.hasPrefix("tarkastus-pdf-upload-") &&
-            !lower.hasPrefix("draft-") &&
             !name.contains("/") && !name.contains("\\") &&
             name.rangeOfCharacter(from: .controlCharacters) == nil
     }
 
     static func isPDF(_ name: String) -> Bool {
-        validName(name) && name.count > 4 && (name as NSString).pathExtension.lowercased() == "pdf"
+        validName(name) && !name.lowercased().hasPrefix("draft-") && name.count > 4 && (name as NSString).pathExtension.lowercased() == "pdf"
     }
 
     static func validPDF(_ data: Data) -> Bool {
@@ -36,7 +35,7 @@ enum CloudPDFExchangePolicy {
             if stem.utf8.count + String(character).utf8.count > 180 { break }
             stem.append(character)
         }
-        if !validName(stem) { stem = "PDF_" + stem }
+        if !isPDF(stem + ".pdf") { stem = "PDF_" + stem }
         // Write to an ignored staging name in the same directory, then move without overwriting.
         let temporary = directory.appendingPathComponent(".tarkastus-export-" + UUID().uuidString)
         defer { try? fm.removeItem(at: temporary) }
