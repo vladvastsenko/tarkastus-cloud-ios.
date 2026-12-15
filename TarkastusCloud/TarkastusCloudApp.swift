@@ -1,4 +1,5 @@
 import SwiftUI
+import GoogleSignIn
 
 @main
 struct TarkastusCloudApp: App {
@@ -68,6 +69,11 @@ struct TarkastusCloudApp: App {
                 } message: { Text(store.errorMessage ?? "") }
             }
             }
+            }
+            .onOpenURL { url in
+#if DEBUG
+                _ = GIDSignIn.sharedInstance.handle(url)
+#endif
             }
         }
     }
