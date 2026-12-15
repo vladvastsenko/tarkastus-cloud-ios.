@@ -96,6 +96,7 @@ struct LanguageGate<Content: View>: View {
             "et": ["Tere hommikust","Tere päevast","Tere õhtust"],
             "lv": ["Labrīt","Labdien","Labvakar"],
             "lt": ["Labas rytas","Laba diena","Labas vakaras"],
+            "de": ["Guten Morgen","Guten Tag","Guten Abend"],
             "ru": ["Доброе утро","Добрый день","Добрый вечер"]
         ]
         let salutation = (greetings[language] ?? greetings["en"]!)[part]
