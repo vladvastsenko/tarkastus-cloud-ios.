@@ -64,27 +64,11 @@ struct PrivateBackup: Codable {
         try fm.copyItem(at: safety, to: saved)
         defer { try? fm.removeItem(at: safety.deletingLastPathComponent()) }
         let pdfRoot = try PDFArchive.directory()
-        var writes: [(URL, Data)] = []
-        // Validate ALL destination paths and existing contents before writing any file.
+        var writes: [BackupRestorePolicy.Write] = []
         func preflight(_ root: URL, _ components: [String], _ data: Data) throws {
-            var target = root
-            for (index, component) in components.enumerated() {
-                target = target.appendingPathComponent(component)
-                let isLast = index == components.count - 1
-                if let info = try? fm.attributesOfItem(atPath: target.path) {
-                    let type = info[.type] as? FileAttributeType
-                    guard type == (isLast ? .typeRegular : .typeDirectory) else {
-                        throw CocoaError(.fileWriteFileExists)
-                    }
-                    if isLast {
-                        guard try Data(contentsOf: target) == data else {
-                            throw CocoaError(.fileWriteFileExists)
-                        }
-                        return
-                    }
-                }
+            if let write = try BackupRestorePolicy.plan(root: root, components: components, data: data, fm: fm) {
+                writes.append(write)
             }
-            writes.append((target, data))
         }
         for (name, data) in images {
             guard CloudPDFExchangePolicy.validName(name), UIImage(data: data) != nil else {
@@ -98,18 +82,8 @@ struct PrivateBackup: Codable {
             }
             try preflight(pdfRoot, path.components(separatedBy: "/"), data)
         }
-        // All writes are additive; roll back only files created by this restore if it fails.
-        var created: [URL] = []
-        do {
-            for (target, data) in writes {
-                try fm.createDirectory(at: target.deletingLastPathComponent(), withIntermediateDirectories: true)
-                try data.write(to: target, options: [.withoutOverwriting, .completeFileProtectionUntilFirstUserAuthentication])
-                created.append(target)
-            }
+        try BackupRestorePolicy.apply(writes, options: .completeFileProtectionUntilFirstUserAuthentication, fm: fm) {
             guard store.commit(archive) else { throw CocoaError(.fileWriteUnknown) }
-        } catch {
-            for url in created.reversed() { try? fm.removeItem(at: url) }
-            throw error
         }
         return saved
     }
