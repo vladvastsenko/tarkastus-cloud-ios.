@@ -6,7 +6,7 @@ import re
 
 ROOT = Path(__file__).resolve().parents[1]
 APP = ROOT / "TarkastusCloud"
-ACTIVE = set("en fi sv nb da et lv lt ru de fr es it pl nl pt cs sk hu".split())
+ACTIVE = set("en fi sv nb da et lv lt ru de fr es it pl nl pt cs sk hu ro bg hr sl el uk".split())
 ADDITIONAL = set("fr es it de pl nl pt cs sk hu ro bg hr sl el uk".split())
 parser = argparse.ArgumentParser(description=__doc__)
 parser.add_argument("--require-complete", action="store_true")
