@@ -1,0 +1,170 @@
+import SwiftUI
+import StoreKit
+
+@MainActor
+final class CloudPremium: ObservableObject {
+    // Must match the subscription created in App Store Connect.
+    static let productID = "fi.vladi.tarkastuscloud.premium.monthly"
+    @Published private(set) var entitled = false
+    @Published private(set) var product: Product?
+    @Published private(set) var busy = false
+    @Published private(set) var message = ""
+#if DEBUG
+    @Published var testPremium = UserDefaults.standard.object(forKey: "cloudTestPremium") as? Bool ?? true {
+        didSet { UserDefaults.standard.set(testPremium, forKey: "cloudTestPremium") }
+    }
+#endif
+    private var listener: Task<Void, Never>?
+    private var expirationTask: Task<Void, Never>?
+
+    var hasPremium: Bool {
+#if DEBUG
+        testPremium || entitled
+#else
+        entitled
+#endif
+    }
+
+    // Release access remains closed until the Drive OAuth production review is complete.
+    var canUseDrive: Bool {
+#if DEBUG
+        hasPremium
+#else
+        false
+#endif
+    }
+
+    func start() async {
+        if listener == nil {
+            listener = Task { [weak self] in
+                for await update in Transaction.updates {
+                    guard let self, !Task.isCancelled else { return }
+                    if case .verified(let transaction) = update,
+                       transaction.productID == Self.productID {
+                        await self.refresh()
+                        await transaction.finish()
+                    }
+                }
+            }
+        }
+        await refresh()
+    }
+
+    func refresh() async {
+        var active = false
+        var latestExpiry: Date?
+        for await result in Transaction.currentEntitlements {
+            guard case .verified(let transaction) = result,
+                  transaction.productID == Self.productID,
+                  transaction.revocationDate == nil,
+                  !transaction.isUpgraded else { continue }
+            // currentEntitlements includes active and grace-period subscriptions.
+            active = true
+            if let date = transaction.expirationDate, date > Date() {
+                latestExpiry = max(latestExpiry ?? date, date)
+            }
+        }
+        entitled = active
+        expirationTask?.cancel()
+        if let latestExpiry {
+            let delay = max(1, latestExpiry.timeIntervalSinceNow + 1)
+            expirationTask = Task { [weak self] in
+                do { try await Task.sleep(nanoseconds: UInt64(min(delay, 31_536_000) * 1_000_000_000)) }
+                catch { return }
+                await self?.refresh()
+            }
+        }
+    }
+
+    func loadProduct() async {
+        do {
+            product = try await Product.products(for: [Self.productID]).first
+            if product == nil { message = CloudPremiumWords.text(.unavailable) }
+        } catch { message = CloudPremiumWords.text(.failed) }
+    }
+
+    func purchase() async {
+        guard !busy, let product else { return }
+        busy = true
+        message = ""
+        defer { busy = false }
+        do {
+            switch try await product.purchase() {
+            case .success(let result):
+                guard case .verified(let transaction) = result,
+                      transaction.productID == Self.productID else {
+                    message = CloudPremiumWords.text(.failed)
+                    return
+                }
+                await refresh()
+                await transaction.finish()
+            case .pending: message = CloudPremiumWords.text(.pending)
+            case .userCancelled: break
+            @unknown default: message = CloudPremiumWords.text(.failed)
+            }
+        } catch { message = CloudPremiumWords.text(.failed) }
+    }
+
+    func restore() async {
+        guard !busy else { return }
+        busy = true
+        message = ""
+        defer { busy = false }
+        do {
+            try await AppStore.sync()
+            await refresh()
+            if !entitled { message = CloudPremiumWords.text(.noPurchase) }
+        } catch { message = CloudPremiumWords.text(.failed) }
+    }
+}
+
+enum CloudPremiumWords: Int {
+    case subscribe, restore, manage, unavailable, failed, pending, noPurchase, test, monthly, description, legal
+    static func text(_ key: Self) -> String {
+        let language = UserDefaults.standard.string(forKey: "appLanguage") ?? "en"
+        let table: [String: [String]] = [
+            "en": ["Subscribe", "Restore purchases", "Manage subscription", "Subscription is not available yet.", "Store operation failed.", "Purchase pending.", "No active subscription found.", "Test Premium", "per month", "Offline work, no ads, and Google Drive collaboration.", "Subscription renews automatically unless cancelled. Terms and privacy policy apply."],
+            "fi": ["Tilaa", "Palauta ostokset", "Hallinnoi tilausta", "Tilaus ei ole vielä saatavilla.", "Kauppatapahtuma epäonnistui.", "Osto odottaa vahvistusta.", "Aktiivista tilausta ei löytynyt.", "Testi-Premium", "kuukaudessa", "Offline-käyttö, ei mainoksia ja yhteistyö Google Drivessa.", "Tilaus uusiutuu automaattisesti, ellei sitä peruuteta. Ehdot ja tietosuojakäytäntö ovat voimassa."],
+            "ru": ["Оформить подписку", "Восстановить покупки", "Управлять подпиской", "Подписка пока недоступна.", "Ошибка магазина.", "Покупка ожидает подтверждения.", "Активная подписка не найдена.", "Тестовый Premium", "в месяц", "Работа без интернета, без рекламы и совместная работа через Google Drive.", "Подписка продлевается автоматически, если её не отменить. Действуют условия и политика конфиденциальности."],
+            "et": ["Telli", "Taasta ostud", "Halda tellimust", "Tellimus pole veel saadaval.", "Poe toiming ebaõnnestus.", "Ost ootab kinnitust.", "Aktiivset tellimust ei leitud.", "Test-Premium", "kuus", "Võrguühenduseta töö, reklaamideta ja koostöö Google Drive'is.", "Tellimus uueneb automaatselt, kui seda ei tühistata. Kehtivad tingimused ja privaatsuspoliitika."],
+            "sv": ["Prenumerera", "Återställ köp", "Hantera prenumeration", "Prenumerationen är ännu inte tillgänglig.", "Butiksåtgärden misslyckades.", "Köp väntar.", "Ingen aktiv prenumeration hittades.", "Test-Premium", "per månad", "Offlinearbete, inga annonser och samarbete via Google Drive.", "Prenumerationen förnyas automatiskt om den inte avslutas. Villkor och integritetspolicy gäller."],
+            "nb": ["Abonner", "Gjenopprett kjøp", "Administrer abonnement", "Abonnementet er ikke tilgjengelig ennå.", "Butikkhandlingen mislyktes.", "Kjøpet venter.", "Ingen aktive abonnementer funnet.", "Test-Premium", "per måned", "Frakoblet arbeid, ingen annonser og samarbeid via Google Drive.", "Abonnementet fornyes automatisk hvis det ikke avsluttes. Vilkår og personvernregler gjelder."],
+            "da": ["Abonner", "Gendan køb", "Administrer abonnement", "Abonnementet er endnu ikke tilgængeligt.", "Butikshandlingen mislykkedes.", "Købet afventer.", "Intet aktivt abonnement fundet.", "Test-Premium", "pr. måned", "Offlinearbejde, ingen annoncer og samarbejde via Google Drive.", "Abonnementet fornyes automatisk, medmindre det opsiges. Vilkår og privatlivspolitik gælder."],
+            "lv": ["Abonēt", "Atjaunot pirkumus", "Pārvaldīt abonementu", "Abonements vēl nav pieejams.", "Veikala darbība neizdevās.", "Pirkums gaida apstiprinājumu.", "Aktīvs abonements nav atrasts.", "Testa Premium", "mēnesī", "Darbs bez interneta, bez reklāmām un sadarbība Google Drive.", "Abonements tiek automātiski atjaunots, ja tas netiek atcelts. Piemēro noteikumus un privātuma politiku."],
+            "lt": ["Prenumeruoti", "Atkurti pirkinius", "Tvarkyti prenumeratą", "Prenumerata dar nepasiekiama.", "Parduotuvės veiksmas nepavyko.", "Pirkinys laukia patvirtinimo.", "Aktyvi prenumerata nerasta.", "Bandomasis Premium", "per mėnesį", "Darbas neprisijungus, be reklamų ir bendradarbiavimas per Google Drive.", "Prenumerata automatiškai atnaujinama, jei neatšaukiama. Taikomos sąlygos ir privatumo politika."]
+        ]
+        return (table[language] ?? table["en"]!)[key.rawValue]
+    }
+}
+
+struct CloudPremiumView: View {
+    @EnvironmentObject private var premium: CloudPremium
+    var body: some View {
+        Form {
+            Section {
+                Label(premium.hasPremium ? "Premium" : "Free", systemImage: premium.hasPremium ? "crown.fill" : "crown")
+                    .foregroundStyle(premium.hasPremium ? Color.orange : Color.secondary)
+                if let product = premium.product {
+                    Text(product.displayPrice + " / " + CloudPremiumWords.text(.monthly)).font(.headline)
+                    Text(product.description)
+                    Button(CloudPremiumWords.text(.subscribe)) {
+                        Task { await premium.purchase() }
+                    }.disabled(premium.entitled || premium.busy)
+                }
+                Button(CloudPremiumWords.text(.restore)) {
+                    Task { await premium.restore() }
+                }.disabled(premium.busy)
+                Link(CloudPremiumWords.text(.manage), destination: URL(string: "https://apps.apple.com/account/subscriptions")!)
+                if !premium.message.isEmpty { Text(premium.message).font(.caption) }
+                if premium.busy { ProgressView() }
+            }
+#if DEBUG
+            Section {
+                Toggle(CloudPremiumWords.text(.test), isOn: $premium.testPremium)
+            }
+#endif
+        }
+        .navigationTitle(Text(verbatim: "Premium"))
+        .task { await premium.loadProduct() }
+    }
+}
