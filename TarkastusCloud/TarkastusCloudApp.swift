@@ -353,15 +353,24 @@ struct GeneralDraftView: View {
                 Button(UniversalEditorLabel.addField.text(appLanguage)) { report.customFields.append(CustomReportField()) }
             }
             }
+            CloudPlanEditor(pages: Binding(
+                get: { report.planPages ?? [] },
+                set: { report.planPages = $0 }
+            ), pins: report.numberedPins, language: appLanguage) { id in
+                for index in report.observations.indices where report.observations[index].planPin?.pageID == id {
+                    report.observations[index].planPin = nil
+                }
+            }
             if report.kind != .custom || !report.observations.isEmpty {
             ForEach($report.observations, id: \.id) { $observation in
                 Section("Kirjaus") {
                     TextField("Tila / sijainti", text: $observation.location)
                     TextField("Kuvaus / tilanne", text: $observation.description, axis: .vertical)
                     TextField("Toimenpiteet / lisätiedot", text: $observation.recommendedAction, axis: .vertical)
-                    PhotoAttachmentView(paths: Binding(get: { observation.photos.map(\.filePath) }, set: { paths in
-                        observation.photos = paths.map { path in observation.photos.first(where: { $0.filePath == path }) ?? GeneralReportPhoto(filePath: path) }
-                    }))
+                    CloudPlanPinEditor(pages: report.planPages ?? [], pins: report.numberedPins,
+                        number: (report.observations.firstIndex(where: { $0.id == observation.id }) ?? 0) + 1,
+                        language: appLanguage, pin: $observation.planPin)
+                    CloudReportPhotosView(photos: $observation.photos, language: appLanguage)
                     Button(UniversalEditorLabel.remove.text(appLanguage), role: .destructive) {
                         let id = observation.id
                         report.observations.removeAll { $0.id == id }
@@ -385,6 +394,13 @@ struct GeneralDraftView: View {
                     var template = report
                     template.id = UUID().uuidString.lowercased()
                     template.templateName = templateName.trimmingCharacters(in: .whitespacesAndNewlines)
+                    template.planPages = []
+                    template.observations = template.observations.map { observation in
+                        var clean = observation
+                        clean.planPin = nil
+                        clean.photos = []
+                        return clean
+                    }
                     if template.kind == .custom {
                         template.customSections = template.customSections?.map { section in
                             var clean = section
@@ -476,6 +492,7 @@ private func newDraft(_ template: GeneralInspectionReport) -> GeneralInspectionR
     report.templateName = ""
     report.createdAt = ReportDate.today
     report.inspectionDate = ReportDate.today
+    report.planPages = []
     report.customSections = report.customSections?.map { section in
         var clean = section
         clean.fields = section.fields.map { field in
@@ -490,6 +507,7 @@ private func newDraft(_ template: GeneralInspectionReport) -> GeneralInspectionR
         var copy = observation
         copy.id = UUID().uuidString.lowercased()
         copy.photos = []
+        copy.planPin = nil
         return copy
     }
     return report
