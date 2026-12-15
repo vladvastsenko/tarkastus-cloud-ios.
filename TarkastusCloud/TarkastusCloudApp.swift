@@ -9,6 +9,7 @@ struct TarkastusCloudApp: App {
     @StateObject private var ads = CloudAds()
     @Environment(\.scenePhase) private var scenePhase
     @AppStorage("appLanguage") private var appLanguage = "en"
+    @State private var archiveQuery = ""
     var body: some Scene {
         WindowGroup {
             LanguageGate(personalName: store.archive.settings.inspectorName) {
@@ -45,14 +46,14 @@ struct TarkastusCloudApp: App {
                     NavigationLink("PDF") { PDFArchiveView() }
                     Section("Mallit") {
                         CloudTemplateTransferView(language: appLanguage)
-                        ForEach(store.archive.general.filter { !$0.templateName.isEmpty }, id: \.id) { template in
+                        ForEach(store.archive.general.filter { !$0.templateName.isEmpty && matches($0) }, id: \.id) { template in
                             NavigationLink(template.templateName) {
                                 GeneralDraftView(report: newDraft(template))
                             }
                         }
                     }
                     Section("Tallennetut") {
-                        ForEach(store.archive.general.filter { $0.templateName.isEmpty }, id: \.id) { report in
+                        ForEach(store.archive.general.filter { $0.templateName.isEmpty && matches($0) }, id: \.id) { report in
                             NavigationLink {
                                 GeneralDraftView(report: report)
                             } label: {
@@ -65,6 +66,8 @@ struct TarkastusCloudApp: App {
                     }
 
                             }.navigationTitle("Archive")
+                                .searchable(text: $archiveQuery, prompt: Text(CloudReportSearch.title(appLanguage)))
+                                .onDisappear { archiveQuery = "" }
                         } label: { Image(systemName: "folder") }
                     }
                 }
@@ -108,6 +111,14 @@ struct TarkastusCloudApp: App {
 #endif
             }
         }
+    }
+    private func matches(_ report: GeneralInspectionReport) -> Bool {
+        CloudReportSearch.matches(archiveQuery, fields: [
+            report.customerName, report.siteName, report.siteAddress, report.customerAddress,
+            report.documentTitle ?? "", report.templateName, report.inspectorName,
+            report.clientOrRepresentative, report.folderPath, report.title(language: appLanguage),
+            report.kind.title(language: appLanguage)
+        ] + CloudReportSearch.dateFields(report.createdAt) + CloudReportSearch.dateFields(report.inspectionDate))
     }
 }
 
