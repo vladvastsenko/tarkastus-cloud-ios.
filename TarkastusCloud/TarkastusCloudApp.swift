@@ -322,6 +322,8 @@ struct GeneralDraftView: View {
     @State private var previewItem: CloudPDFPreviewItem?
     @State private var templateName = ""
     @State var report: GeneralInspectionReport
+    @State private var lastPersistedDraft: GeneralInspectionReport?
+    @State private var editorInitialized = false
     var body: some View {
         Form {
             Picker("PDF language", selection: $report.pdfLanguage) {
@@ -517,6 +519,7 @@ struct GeneralDraftView: View {
         }
         .sheet(item: $previewItem) { item in CloudPDFPreview(url: item.url, language: appLanguage) }
         .onAppear {
+            guard !editorInitialized else { return }
             if report.kind == .custom {
                 if report.customSections == nil {
                     report.customSections = [CloudCustomSection(fields: [CloudCustomField()])]
@@ -526,6 +529,15 @@ struct GeneralDraftView: View {
             } else if report.observations.isEmpty {
                 report.observations.append(InspectionObservation())
             }
+            // Initial placeholder fields are not user edits; do not create an empty report.
+            lastPersistedDraft = report
+            editorInitialized = true
+        }
+        .onChange(of: report) { value in
+            guard editorInitialized, value != lastPersistedDraft else { return }
+            // Persist edits atomically, including those made immediately before going offline.
+            // Keep the PDF/settings snapshot behavior of the explicit Save and Export actions.
+            if store.save(value) { lastPersistedDraft = value }
         }
     }
     private func applySettings() {
