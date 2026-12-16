@@ -8,7 +8,7 @@ final class PDFStabilityTests: XCTestCase {
         var report=GeneralInspectionReport()
         report.pdfLanguage="ru"
         report.pdfPaper="A4"
-        report.siteName="OBJECTZEBRA"
+        report.siteName="OBJECTZEBRA Кирпич Проверка Ελληνικά Šķūnis"
         report.customerName="  "
         report.inspectorPhone=""
         let alphabet = Array("ABCDEFGHIJKLMNOPQRSTUVWXYZ")
@@ -41,6 +41,9 @@ final class PDFStabilityTests: XCTestCase {
         XCTAssertGreaterThan(text.trimmingCharacters(in:.whitespacesAndNewlines).count,100)
         XCTAssertGreaterThan(pdf.pageCount,1)
         let compact = String(text.filter { !$0.isWhitespace })
+        for word in ["Кирпич", "Проверка", "Ελληνικά", "Šķūnis"] {
+            XCTAssertTrue(compact.precomposedStringWithCanonicalMapping.contains(word), "Multilingual PDF text lost: " + word)
+        }
         let missing = tokens.filter { !compact.contains($0) }
         XCTAssertTrue(missing.isEmpty, "Lost observation lines: " + missing.joined(separator: ", "))
         XCTAssertTrue(compact.contains("OBJECTZEBRA"))
