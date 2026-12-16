@@ -1,0 +1,29 @@
+name: Cloud iOS directory transfer conformance
+on:
+  push:
+    branches: [work/cloud-directory-transfer-v1]
+permissions:
+  contents: read
+jobs:
+  portable:
+    runs-on: macos-15
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Compile the candidate adapter with real Cloud directory models and verify fixtures
+        run: |
+          swiftc TarkastusCloud/Models/CloudCustomReport.swift \
+            TarkastusCloud/Models/CloudPDFOptions.swift TarkastusCloud/Models/CloudPlan.swift \
+            TarkastusCloud/Models/InspectionReport.swift \
+            TarkastusCloud/Migration/CloudDirectoryTransfer.swift tests/CloudDirectoryTransferTests.swift \
+            -o "$RUNNER_TEMP/cloud-directory-tests"
+          "$RUNNER_TEMP/cloud-directory-tests" tests/fixtures/cloud-directory/records-v1.json
+  linux-foundation:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Run Foundation vectors with extracted checked-in Cloud type definitions
+        run: |
+          swift --version
+          bash scripts/check_cloud_directory_transfer.sh
