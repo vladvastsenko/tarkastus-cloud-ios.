@@ -1,13 +1,24 @@
 import SwiftUI
 import PhotosUI
 import UIKit
+import ImageIO
 
 enum PhotoFiles {
     static var directory: URL {
         FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0].appendingPathComponent("TarkastusCloud/photos", isDirectory: true)
     }
     static func save(_ data: Data) throws -> String {
-        guard let image = UIImage(data: data), let jpeg = image.jpegData(compressionQuality: 0.85) else { throw CocoaError(.fileReadCorruptFile) }
+        // Decode large imports at a bounded size rather than allocating the full camera raster.
+        guard !data.isEmpty, data.count <= 100 * 1024 * 1024 else { throw CocoaError(.fileReadTooLarge) }
+        guard let source = CGImageSourceCreateWithData(data as CFData, [kCGImageSourceShouldCache: false] as CFDictionary),
+              let image = CGImageSourceCreateThumbnailAtIndex(source, 0, [
+                kCGImageSourceCreateThumbnailFromImageAlways: true,
+                kCGImageSourceCreateThumbnailWithTransform: true,
+                kCGImageSourceThumbnailMaxPixelSize: 4096
+              ] as CFDictionary),
+              let jpeg = UIImage(cgImage: image).jpegData(compressionQuality: 0.85) else {
+            throw CocoaError(.fileReadCorruptFile)
+        }
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
         let name = UUID().uuidString.lowercased() + ".jpg"
         try jpeg.write(to: directory.appendingPathComponent(name), options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])
@@ -24,8 +35,11 @@ enum PhotoFiles {
         return name
     }
     static func image(_ path: String) -> UIImage? {
-        guard path == URL(fileURLWithPath: path).lastPathComponent else { return nil }
-        return UIImage(contentsOfFile: directory.appendingPathComponent(path).path)
+        guard CloudPDFExchangePolicy.validName(path), path == URL(fileURLWithPath: path).lastPathComponent else { return nil }
+        let url = directory.appendingPathComponent(path)
+        guard let info = try? url.resourceValues(forKeys: [.isRegularFileKey, .isSymbolicLinkKey]),
+              info.isRegularFile == true, info.isSymbolicLink != true else { return nil }
+        return UIImage(contentsOfFile: url.path)
     }
 }
 
@@ -35,16 +49,19 @@ struct PhotoAttachmentView: View {
     @State private var selection: [PhotosPickerItem] = []
     @State private var error: String?
     @State private var camera = false
+    @State private var removing: String?
+    @State private var confirmRemoval = false
+    @State private var importing = false
     var body: some View {
         Group {
         HStack {
             Button { camera = true } label: { Label("Ota kuva", systemImage: "camera") }
                 .buttonStyle(.borderless)
-                .disabled(!UIImagePickerController.isSourceTypeAvailable(.camera))
+                .disabled(importing || !UIImagePickerController.isSourceTypeAvailable(.camera))
             Spacer()
             PhotosPicker(selection: $selection, maxSelectionCount: 20, matching: .images) {
                 Label("Valitse kuva", systemImage: "photo")
-            }.buttonStyle(.borderless)
+            }.buttonStyle(.borderless).disabled(importing)
         }
         .sheet(isPresented: $camera) {
             CameraCapture { image in
@@ -62,23 +79,30 @@ struct PhotoAttachmentView: View {
                     Image(uiImage: image).resizable().scaledToFit().frame(height: 90)
                 }
                 Spacer()
-                Button(role: .destructive) { paths.removeAll { $0 == path } } label: { Image(systemName: "trash") }.buttonStyle(.borderless).accessibilityLabel(Text("Remove photo"))
+                Button(role: .destructive) { removing = path; confirmRemoval = true } label: { Image(systemName: "trash") }.buttonStyle(.borderless).accessibilityLabel(Text("Remove photo"))
             }
         }
         }
         if let error { Text(error).foregroundColor(.red) }
         }
-        .onChange(of: selection) { items in
-            guard !items.isEmpty else { return }
-            Task { @MainActor in
+        .confirmationDialog("Remove photo?", isPresented: $confirmRemoval, titleVisibility: .visible) {
+            Button("Remove photo", role: .destructive) { if let removing { paths.removeAll { $0 == removing } }; removing = nil }
+            Button("Cancel", role: .cancel) { removing = nil }
+        }
+        .task(id: selection) {
+            let items = selection
+            guard !items.isEmpty, !importing else { return }
+            importing = true
+            defer { selection = []; importing = false }
                 for item in items {
                     do {
-                        if let data = try await item.loadTransferable(type: Data.self) { paths.append(try PhotoFiles.save(data)) }
+                        if let data = try await item.loadTransferable(type: Data.self) {
+                            try Task.checkCancellation()
+                            paths.append(try PhotoFiles.save(data))
+                        }
                         else { self.error = AppMessage.text("Could not load or save photo.") }
-                    } catch { self.error = AppMessage.text("Could not load or save photo.") }
+                    } catch { if Task.isCancelled { return }; self.error = AppMessage.text("Could not load or save photo.") }
                 }
-                selection = []
-            }
         }
     }
 }
