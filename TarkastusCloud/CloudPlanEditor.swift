@@ -15,6 +15,8 @@ struct CloudPlanEditor: View {
     @State private var importing = false
     @State private var pending: CloudPlanImport?
     @State private var editing: CloudPlanPage?
+    @State private var removing: String?
+    @State private var confirmRemoval = false
     @State private var error = ""
     var body: some View {
         Section(CloudMediaWords.plans(language)) {
@@ -32,12 +34,19 @@ struct CloudPlanEditor: View {
                         }
                     }.buttonStyle(.borderless)
                     Button(UniversalEditorLabel.remove.text(language), role: .destructive) {
-                        let id = page.id
-                        pages.removeAll { $0.id == id }; onDelete(id)
+                        removing = page.id
+                        confirmRemoval = true
                     }.buttonStyle(.borderless)
                 }
             }
             if !error.isEmpty { Text(error).foregroundColor(.red) }
+        }
+        .confirmationDialog(UniversalEditorLabel.remove.text(language) + "?", isPresented: $confirmRemoval, titleVisibility: .visible) {
+            Button(UniversalEditorLabel.remove.text(language), role: .destructive) {
+                if let id = removing { pages.removeAll { $0.id == id }; onDelete(id) }
+                removing = nil
+            }
+            Button("Cancel", role: .cancel) { removing = nil }
         }
         .fileImporter(isPresented: $importing, allowedContentTypes: [.pdf]) { result in
             do {
