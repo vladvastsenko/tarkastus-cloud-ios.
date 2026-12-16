@@ -11,7 +11,6 @@ struct SettingsView: View {
     @Environment(\.dismiss) private var dismiss
     @State var settings: AppSettings
     @AppStorage("appLanguage") private var appLanguage = "en"
-    @AppStorage("biometricLock") private var biometricLock = false
     @State private var importingBackup = false
     @State private var confirmRestore = false
     @State private var pendingBackup: PrivateBackup?
@@ -35,7 +34,7 @@ struct SettingsView: View {
                 PDFLanguagePicker()
             }
             Section("Security") {
-                Toggle("Device authentication", isOn: $biometricLock)
+                CloudBiometricSetting()
                 Text("Protect access with Face ID or Touch ID.").font(.caption)
             }
             NavigationLink("General settings") { GeneralSettingsView(settings: store.archive.settings) }
