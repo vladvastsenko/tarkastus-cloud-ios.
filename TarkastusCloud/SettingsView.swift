@@ -28,6 +28,7 @@ struct SettingsView: View {
                     Task { await ads.privacyOptions(premium: premium, network: network) }
                 }
             }
+            NavigationLink { CloudUserGuide(language: appLanguage) } label: { Label(CloudUserGuide.title(appLanguage), systemImage: "book") }
             Section("Language") {
                 LanguageSettingsPicker()
                 PDFLanguagePicker()
