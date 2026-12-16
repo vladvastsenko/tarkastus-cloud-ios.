@@ -323,7 +323,8 @@ struct CloudDriveView: View {
                 try await client.excludePrivateBackupFolder(company.folder)
                 adoption = (company, try JSONEncoder().encode(company))
             }
-            guard premium.canUseDrive, store.revision == destinationRevision else { throw DriveError.invalidResponse }
+            guard premium.canUseDrive else { throw DriveError.invalidResponse }
+            guard store.revision == destinationRevision else { throw NSError(domain: "PrivateBackup", code: 11, userInfo: nil) }
             _ = try backup.restore(store: store)
             if let (company, data) = adoption {
                 binding = data
@@ -358,7 +359,7 @@ struct CloudDriveView: View {
         Task { @MainActor in
             defer { busy = false }
             do { try await action() }
-            catch { notice = AppMessage.error(error, fallback: "Cloud operation failed. Check your connection and try again.") }
+            catch { notice = CloudGroupWords.backupError(error, language: language, fallback: "Cloud operation failed. Check your connection and try again.") }
         }
     }
 }

@@ -76,7 +76,7 @@ struct SettingsView: View {
                 guard backupAllowed else { pendingBackup = nil; return }
                 do {
                     if let pendingBackup {
-                        guard pendingRevision == store.revision else { throw CocoaError(.fileWriteFileExists) }
+                        guard pendingRevision == store.revision else { throw NSError(domain: "PrivateBackup", code: 11, userInfo: nil) }
                         backupURL = try pendingBackup.restore(store: store)
                         settings = store.archive.settings
                         backupError = ""

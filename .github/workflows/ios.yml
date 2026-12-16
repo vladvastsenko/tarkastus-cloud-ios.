@@ -45,7 +45,7 @@ jobs:
           test ! -f TarkastusCloud/GoogleService-Info.plist
           test ! -f scripts/configure_ios.py
       - name: Validate localization
-        run: python3 scripts/check_localization.py
+        run: python3 scripts/check_localization.py && python3 scripts/check_group_localization.py
       - name: Validate additional locale drafts
         run: python3 scripts/check_staged_localization.py --require-complete
       - name: Import verified Android Cloud artwork

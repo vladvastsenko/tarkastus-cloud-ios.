@@ -21,7 +21,7 @@ struct CloudCollectionView: View {
     private func eligible(_ report: GeneralInspectionReport) -> Bool {
         let current = key(report)
         guard current.site != .unassigned else { return false }
-        if case .manual(_, let address) = current.site, address.isEmpty { return false }
+        if case .manual(_, let address) = current.site, address.isEmpty || current.client == .unassigned { return false }
         return siteKey.map { $0 == current } ?? true
     }
     var body: some View {

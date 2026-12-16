@@ -1,36 +1,5 @@
 import SwiftUI
 
-enum CloudGroupWords {
-    enum Key { case all, grouped, noClient, noSite, scope, add, importGroup, scopedNote, saveFiles, count, crossClient }
-    static func backupError(_ error: Error, language: String) -> String {
-        let ns = error as NSError
-        if ns.domain == "PrivateBackup", ns.code == 10 { return text(.crossClient, language) }
-        return AppMessage.error(error, fallback: "Local file operation failed.")
-    }
-    static func text(_ key: Key, _ language: String) -> String {
-        // English fallback matches the original archive controls; Finnish and Russian are explicit.
-        let words: (String, String, String)
-        switch key {
-        case .all: words = ("All reports", "Kaikki raportit", "Все отчёты")
-        case .grouped: words = ("Client → Site", "Asiakas → Kohde", "Клиент → Объект")
-        case .noClient: words = ("No linked client", "Ei linkitettyä asiakasta", "Без привязки к клиенту")
-        case .noSite: words = ("No linked site", "Ei linkitettyä kohdetta", "Без привязки к объекту")
-        case .scope: words = ("Backup scope", "Varmuuskopion sisältö", "Что сохранить")
-        case .add: words = ("Add reports without replacing the archive", "Lisää raportit korvaamatta arkistoa", "Добавить отчёты без замены архива")
-        case .importGroup: words = ("Import selected group?", "Tuodaanko valittu ryhmä?", "Импортировать выбранную группу?")
-        case .scopedNote: words = ("A group backup contains editable reports and their attachments. Previously exported PDFs are included only in a full backup.", "Ryhmäkopio sisältää muokattavat raportit ja niiden liitteet. Aiemmin viedyt PDF-tiedostot sisältyvät vain täydelliseen kopioon.", "Копия группы содержит редактируемые отчёты и их вложения. Ранее сохранённые PDF входят только в полную копию.")
-        case .saveFiles: words = ("Save to Files (device or Google Drive)", "Tallenna Tiedostot-appiin (laite tai Google Drive)", "Сохранить в «Файлы» (устройство или Google Drive)")
-        case .crossClient: words = ("This group has a link to another client. Save a full backup instead.", "Ryhmällä on linkki toiseen asiakkaaseen. Tallenna täydellinen varmuuskopio.", "В группе есть связь с другим клиентом. Сохраните полную резервную копию.")
-        case .count: words = ("Selected reports", "Valitut raportit", "Выбрано отчётов")
-        }
-        switch String(language.split(separator: "-").first ?? "en") {
-        case "fi": return words.1
-        case "ru": return words.2
-        default: return words.0
-        }
-    }
-}
-
 struct CloudGroupedReports<T, Row: View>: View {
     let values: [T]
     let itemID: KeyPath<T, String>
