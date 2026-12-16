@@ -28,6 +28,7 @@ struct TarkastusCloudApp: App {
                                 Text(type.title(language: appLanguage))
                                     .frame(maxWidth: .infinity).padding(.vertical, 10)
                             }.buttonStyle(.borderedProminent)
+                            .accessibilityIdentifier("new-report-" + type.rawValue)
                         }
                     }.padding(24).padding(.top, 32)
                 }
@@ -95,6 +96,7 @@ struct TarkastusCloudApp: App {
                                 } message: { Text(removingReport?.templateName.isEmpty == false ? removingReport?.templateName ?? "" : removingReport?.title(language: appLanguage) ?? "") }
                                 .onDisappear { archiveQuery = "" }
                         } label: { Image(systemName: "folder") }
+                        .accessibilityIdentifier("home-archive")
                     }
                 }
                 .navigationTitle("")
@@ -368,7 +370,7 @@ struct GeneralDraftView: View {
             TextField(UniversalEditorLabel.title.text(appLanguage), text: Binding(
                 get: { report.documentTitle ?? "" },
                 set: { report.documentTitle = $0 }
-            ))
+            )).accessibilityIdentifier("report-title-field")
             if report.kind == .freeform || report.kind == .custom {
                 Toggle(UniversalEditorLabel.settings.text(appLanguage), isOn: Binding(
                     get: { report.includesSharedSettings },
