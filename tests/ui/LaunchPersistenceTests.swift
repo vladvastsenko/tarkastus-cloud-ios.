@@ -29,6 +29,21 @@ final class LaunchPersistenceTests: XCTestCase {
         XCTAssertEqual(app.state, .runningForeground)
     }
 
+    private func enterUniqueTitle(_ marker: String, into field: XCUIElement) {
+        field.tap()
+        // The editor atomically saves on each edit. Pace synthesized hardware-key events
+        // and require every chunk, rather than retrying or accepting truncated input.
+        let characters = Array(marker)
+        for start in stride(from: 0, to: characters.count, by: 3) {
+            let end = min(start + 3, characters.count)
+            field.typeText(String(characters[start..<end]))
+            let prefix = String(characters[..<end])
+            let accepted = XCTNSPredicateExpectation(predicate: NSPredicate(format: "value == %@", prefix), object: field)
+            XCTAssertEqual(XCTWaiter.wait(for: [accepted], timeout: 5), .completed, field.debugDescription)
+        }
+        XCTAssertEqual(field.value as? String, marker)
+    }
+
     func testLaunchAndRestoreSavedRecord() throws {
         let app = XCUIApplication()
         app.launchArguments = ["-AppleLanguages", "(en)", "-AppleLocale", "en_US", "-appLanguage", "en"]
@@ -43,10 +58,8 @@ final class LaunchPersistenceTests: XCTestCase {
         try open("new-report-inspection", in: app)
         let field = app.textFields["report-title-field"]
         XCTAssertTrue(field.waitForExistence(timeout: 10))
-        field.tap()
-        field.typeText(marker)
+        enterUniqueTitle(marker, into: field)
         // Close keyboard before terminating, letting the real autosave complete.
-        XCTAssertEqual(field.value as? String, marker)
         // The nested layout must really open; a crash here used to look like a missing title field.
         try open("report-pdf-layout-open", in: app)
         XCTAssertTrue(app.descendants(matching: .any)["report-pdf-layout-options"].firstMatch.waitForExistence(timeout: 10))
@@ -109,9 +122,7 @@ final class LaunchPersistenceTests: XCTestCase {
         try open("new-report-inspection", in: app)
         let title = app.textFields["report-title-field"]
         try reveal(title, in: app)
-        title.tap()
-        title.typeText(marker)
-        XCTAssertEqual(title.value as? String, marker)
+        enterUniqueTitle(marker, into: title)
         // The layout link dismisses the keyboard without forcing another draft save.
         try open("report-pdf-layout-open", in: app)
         app.navigationBars.firstMatch.buttons.firstMatch.tap()
