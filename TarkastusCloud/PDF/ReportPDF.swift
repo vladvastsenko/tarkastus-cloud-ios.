@@ -379,7 +379,7 @@ enum ReportPDF {
                 drawTable(columns, rows)
             case let .text(value, heading):
                 guard filled(value) else { continue }
-                let attrs: [NSAttributedString.Key: Any] = [.font: heading ? UIFont.boldSystemFont(ofSize: 15) : UIFont.systemFont(ofSize: 11)]
+                let attrs: [NSAttributedString.Key: Any] = [.font: heading ? UIFont.boldSystemFont(ofSize: 15) : UIFont.systemFont(ofSize: 11), .foregroundColor: UIColor.black]
                 let storage = NSTextStorage(string: value, attributes: attrs)
                 let manager = NSLayoutManager()
                 let container = NSTextContainer(size: CGSize(width: width, height: .greatestFiniteMagnitude))
@@ -418,7 +418,7 @@ enum ReportPDF {
                 let headingLines = cellLines(heading, width: width, font: UIFont.boldSystemFont(ofSize: 12))
                 for line in headingLines {
                     let top = reserve(16)
-                    pages[pages.count-1].append { (line as NSString).draw(at:CGPoint(x:36,y:top),withAttributes:[.font:UIFont.boldSystemFont(ofSize:12)]) }
+                    pages[pages.count-1].append { (line as NSString).draw(at:CGPoint(x:36,y:top),withAttributes:[.font:UIFont.boldSystemFont(ofSize:12),.foregroundColor:UIColor.black]) }
                 }
                 y += 6
                 // Move the image to a new page if the complete heading occupies the remaining body.
@@ -450,7 +450,7 @@ enum ReportPDF {
                     let lines = cellLines(CloudMediaWords.comment(language)+": "+plan.comment,width:width,font:UIFont.systemFont(ofSize:11))
                     for line in lines {
                         let top = reserve(15)
-                        pages[pages.count-1].append { (line as NSString).draw(at:CGPoint(x:36,y:top),withAttributes:[.font:UIFont.systemFont(ofSize:11)]) }
+                        pages[pages.count-1].append { (line as NSString).draw(at:CGPoint(x:36,y:top),withAttributes:[.font:UIFont.systemFont(ofSize:11),.foregroundColor:UIColor.black]) }
                     }
                 }
             }
@@ -461,6 +461,7 @@ enum ReportPDF {
             for (index, draws) in pages.enumerated() {
                 context.beginPage()
                 UIColor.white.setFill(); UIRectFill(page)
+                UIColor.black.setFill()
                 draws.forEach { $0() }
                 for isBottom in [false,true] {
                     for right in [false,true] {
@@ -481,7 +482,7 @@ enum ReportPDF {
                         }
                     }
                 }
-                let attrs: [NSAttributedString.Key: Any] = [.font: UIFont.systemFont(ofSize: 9)]
+                let attrs: [NSAttributedString.Key: Any] = [.font: UIFont.systemFont(ofSize: 9),.foregroundColor:UIColor.black]
                 if index == pages.count-1 && filled(footer) { (footer as NSString).draw(in: CGRect(x: 36, y: page.height - 64, width: width, height: 30), withAttributes: attrs) }
                 if pageNumbers { ("\(index+1)/\(pages.count)" as NSString).draw(at: CGPoint(x: page.width-65, y: page.height - 28), withAttributes: attrs) }
             }

@@ -23,6 +23,13 @@ final class PDFStabilityTests: XCTestCase {
         defer {try? FileManager.default.removeItem(at:url.deletingLastPathComponent())}
         let pdf=try XCTUnwrap(PDFDocument(url:url))
         let text=try XCTUnwrap(pdf.string)
+        let generated = XCTAttachment(data:try Data(contentsOf:url),uniformTypeIdentifier:"com.adobe.pdf")
+        generated.name="Cloud-generated-regression.pdf";generated.lifetime = .keepAlways;add(generated)
+        let extracted = XCTAttachment(string:text)
+        extracted.name="Extracted PDF text";extracted.lifetime = .keepAlways;add(extracted)
+        print("Cloud PDF pages: \(pdf.pageCount), extracted text length: \(text.count), sample: \(text.prefix(300))")
+        // A nonempty text layer is essential; don't accept a blank PDF.
+        XCTAssertGreaterThan(text.trimmingCharacters(in:.whitespacesAndNewlines).count,100)
         XCTAssertGreaterThan(pdf.pageCount,1)
         XCTAssertTrue(text.contains("FIXTURE_OBJECT_82"))
         XCTAssertTrue(text.contains("FIXTURE_END_82"))
