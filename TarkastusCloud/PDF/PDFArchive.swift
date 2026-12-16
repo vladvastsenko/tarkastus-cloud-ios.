@@ -35,8 +35,12 @@ struct PDFArchiveView: View {
                 NavigationLink(url.lastPathComponent) {
                     PDFPreview(url: url)
                         .navigationTitle(url.deletingPathExtension().lastPathComponent)
-                        .toolbar { ShareLink(item: url) }
+                        .toolbar {
+                            ShareLink(item: url)
+                                .accessibilityIdentifier("archived-pdf-share")
+                        }
                 }
+                    .accessibilityIdentifier("archived-local-pdf:" + url.lastPathComponent)
             }
         }
         .navigationTitle(folder?.lastPathComponent ?? "PDF")

@@ -157,6 +157,7 @@ struct GeneralSettingsView: View {
                     profiles.append(profile)
                     settings.inspectorProfiles = profiles
                 }.disabled(settings.inspectorName.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                 .accessibilityIdentifier("inspector-save-profile")
             }
             NavigationLink("Asiakkaat ja kohteet") { CustomerDirectoryView() }
 

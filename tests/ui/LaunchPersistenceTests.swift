@@ -92,9 +92,10 @@ final class LaunchPersistenceTests: XCTestCase {
         app.navigationBars.firstMatch.buttons.firstMatch.tap()
 
         try open("settings-general", in: app)
-        try reveal(app.staticTexts["Inspector profiles"].firstMatch, in: app)
+        try reveal(app.buttons["inspector-save-profile"].firstMatch, in: app)
         XCTAssertFalse(app.descendants(matching: .any)["settings-local-backup"].firstMatch.exists)
         XCTAssertFalse(app.descendants(matching: .any)["local-backup-create"].firstMatch.exists)
+        XCTAssertFalse(app.buttons["Private backup"].exists)
         app.navigationBars.firstMatch.buttons.firstMatch.tap()
 
         try open("settings-local-backup", in: app)
@@ -123,10 +124,10 @@ final class LaunchPersistenceTests: XCTestCase {
         let pdfFolder = app.descendants(matching: .any)["archive-local-pdfs"].firstMatch
         try reveal(pdfFolder, in: app)
         pdfFolder.tap()
-        let savedPDF = app.buttons.matching(NSPredicate(format: "label CONTAINS %@ AND label ENDSWITH %@", marker, ".pdf")).firstMatch
+        let savedPDF = app.descendants(matching: .any).matching(NSPredicate(format: "identifier BEGINSWITH %@ AND identifier CONTAINS %@ AND identifier ENDSWITH %@", "archived-local-pdf:", marker, ".pdf")).firstMatch
         try reveal(savedPDF, in: app)
         savedPDF.tap()
-        XCTAssertTrue(app.navigationBars.matching(NSPredicate(format: "identifier CONTAINS %@", marker)).firstMatch.waitForExistence(timeout: 10))
+        XCTAssertTrue(app.descendants(matching: .any)["archived-pdf-share"].firstMatch.waitForExistence(timeout: 10))
 
         app.terminate()
         app.launchArguments = language + ["-cloudTestPremium", "YES"]
