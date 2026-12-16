@@ -15,6 +15,7 @@ final class LocalReportStore: ObservableObject {
     @Published var errorMessage: String?
     private var loaded = false
     var isAvailable: Bool { loaded }
+    private(set) var revision: UInt64 = 0
     private let directory = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0].appendingPathComponent("TarkastusCloud", isDirectory: true)
     private var file: URL { directory.appendingPathComponent("archive.json") }
 
@@ -36,6 +37,7 @@ final class LocalReportStore: ObservableObject {
             encoder.outputFormatting = [.sortedKeys]
             try encoder.encode(next).write(to: file, options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])
             archive = next
+            revision &+= 1
             return true
         } catch { errorMessage = AppMessage.error(error, fallback: "Local file operation failed."); return false }
     }

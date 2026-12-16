@@ -50,6 +50,15 @@ final class LaunchPersistenceTests: XCTestCase {
         try ready(app)
         try open("home-archive", in: app)
         XCTAssertTrue(app.staticTexts[marker].waitForExistence(timeout: 10), "Saved draft lost after restart")
+        let grouping = app.buttons["Client → Site"].firstMatch
+        XCTAssertTrue(grouping.waitForExistence(timeout: 10))
+        grouping.tap()
+        XCTAssertTrue(app.staticTexts["No linked client → No linked site"].waitForExistence(timeout: 10))
+        XCTAssertTrue(app.staticTexts[marker].waitForExistence(timeout: 10), "The existing draft disappeared under grouping")
+        let ungrouped = app.buttons["All reports"].firstMatch
+        XCTAssertTrue(ungrouped.waitForExistence(timeout: 10))
+        ungrouped.tap()
+        XCTAssertTrue(app.staticTexts[marker].waitForExistence(timeout: 10))
         XCTAssertEqual(app.state, .runningForeground)
     }
 }

@@ -7,6 +7,7 @@ struct CloudDriveView: View {
     @EnvironmentObject private var premium: CloudPremium
     @EnvironmentObject private var store: LocalReportStore
     private let scope = "https://www.googleapis.com/auth/drive"
+    @AppStorage("appLanguage") private var language = "en"
     @AppStorage("cloudPDFCompanyBindingV1") private var binding = Data()
     @State private var email = ""
     @State private var folderInput = ""
@@ -17,6 +18,7 @@ struct CloudDriveView: View {
     @State private var confirmSync = false
     @State private var backups: [DriveItem] = []
     @State private var selectedBackup = ""
+    @State private var backupScope: CloudBackupScope = .all
     @State private var confirmBackupRestore = false
 
     private struct CompanyBinding: Codable, Equatable {
@@ -35,6 +37,9 @@ struct CloudDriveView: View {
         try? JSONDecoder().decode(CompanyBinding.self, from: binding)
     }
     private var connected: Bool { !email.isEmpty }
+    private var scopedBackupSelected: Bool {
+        backups.first { $0.id == selectedBackup }?.name.hasPrefix("Tarkastus-iOS-Group-") == true
+    }
     var body: some View {
         Form {
 #if DEBUG
@@ -87,13 +92,15 @@ struct CloudDriveView: View {
             Section("Private cloud backups") {
                 Text("Do not share the private backup folder.").font(.caption)
                 Text(verbatim: DriveClient.privateBackupFolderName).font(.caption)
+                CloudBackupScopePicker(archive: store.archive, selection: $backupScope, language: language)
+                if backupScope != .all { Text(CloudGroupWords.text(.scopedNote, language)).font(.caption) }
                 Button("Create separate backup") { createBackup() }.disabled(!connected)
                 Button("Load saved backups") { loadBackups() }.disabled(!connected)
                 Picker("Saved backups", selection: $selectedBackup) {
                     Text("Select backup").tag("")
                     ForEach(backups, id: \.id) { item in Text(item.name).tag(item.id) }
                 }
-                Button("Restore selected backup", role: .destructive) { confirmBackupRestore = true }
+                Button(AppMessage.text("Restore selected backup"), role: scopedBackupSelected ? nil : .destructive) { confirmBackupRestore = true }
                     .disabled(!connected || selectedBackup.isEmpty)
             }
             if busy { ProgressView() }
@@ -128,10 +135,15 @@ struct CloudDriveView: View {
             Button("Synchronize") { synchronize() }
             Button("Cancel", role: .cancel) {}
         } message: { Text(selectedFolder?.name ?? "") }
-        .confirmationDialog("Restore selected backup?", isPresented: $confirmBackupRestore, titleVisibility: .visible) {
-            Button("Restore", role: .destructive) { restoreBackup() }
+        .confirmationDialog(scopedBackupSelected ? CloudGroupWords.text(.importGroup, language) : AppMessage.text("Restore selected backup?"),
+                            isPresented: $confirmBackupRestore, titleVisibility: .visible) {
+            Button(scopedBackupSelected ? CloudGroupWords.text(.add, language) : AppMessage.text("Restore"),
+                   role: scopedBackupSelected ? nil : .destructive) { restoreBackup() }
             Button("Cancel", role: .cancel) {}
-        } message: { Text("A recovery copy of your current archive will be saved first.") }
+        } message: {
+            if scopedBackupSelected { Text(CloudGroupWords.text(.scopedNote, language)) }
+            else { Text("A recovery copy of your current archive will be saved first.") }
+        }
 #endif
     }
 
@@ -237,17 +249,18 @@ struct CloudDriveView: View {
     }
 
     private func createBackup() {
+        let scope = backupScope
         run {
             let (client, identity) = try await client()
             let folder = try await privateFolder(client)
-            let url = try PrivateBackup.create(store: store)
+            let url = try PrivateBackup.create(store: store, scope: scope)
             defer { try? FileManager.default.removeItem(at: url.deletingLastPathComponent()) }
             let payload = try Data(contentsOf: url)
             let envelope = BackupEnvelope(version: 1, identity: identity, company: bound,
                                           payload: payload, checksum: SyncPolicy.hash(payload))
             let bytes = try JSONEncoder().encode(envelope)
             let timestamp = ISO8601DateFormatter().string(from: Date()).replacingOccurrences(of: ":", with: "-")
-            let name = "Tarkastus-iOS-" + timestamp + "-" + UUID().uuidString + ".json"
+            let name = (scope == .all ? "Tarkastus-iOS-" : "Tarkastus-iOS-Group-") + timestamp + "-" + UUID().uuidString + ".json"
             try await client.validatePrivateFolder(folder, excluding: bound?.folder ?? selectedFolder?.id ?? "")
             guard premium.canUseDrive else { throw DriveError.invalidResponse }
             let id = try await client.upload(name: name, parent: folder, data: bytes, mimeType: "application/json")
@@ -271,6 +284,8 @@ struct CloudDriveView: View {
 
     private func restoreBackup() {
         let id = selectedBackup
+        let destinationRevision = store.revision
+        let expectedScoped = scopedBackupSelected
         guard !id.isEmpty else { return }
         run {
             let (client, identity) = try await client()
@@ -300,13 +315,20 @@ struct CloudDriveView: View {
             defer { try? FileManager.default.removeItem(at: url) }
             try envelope.payload.write(to: url, options: [.atomic, .completeFileProtection])
             let backup = try PrivateBackup.read(url)
-            guard premium.canUseDrive else { throw DriveError.invalidResponse }
+            // Never authorize full replacement from a confirmation worded as additive.
+            guard backup.isScoped == expectedScoped else { throw DriveError.invalidResponse }
+            // The archive itself, not a Drive filename, determines replacement versus additive import.
+            var adoption: (CompanyBinding, Data)?
             if binding.isEmpty, let company = envelope.company {
                 try await client.excludePrivateBackupFolder(company.folder)
-                binding = try JSONEncoder().encode(company)
+                adoption = (company, try JSONEncoder().encode(company))
+            }
+            guard premium.canUseDrive, store.revision == destinationRevision else { throw DriveError.invalidResponse }
+            _ = try backup.restore(store: store)
+            if let (company, data) = adoption {
+                binding = data
                 folderInput = company.folder
             }
-            _ = try backup.restore(store: store)
             selectedFolder = nil
             notice = AppMessage.text("Backup restored.")
         }
