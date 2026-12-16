@@ -174,7 +174,7 @@ struct CloudPlanCanvas: View {
         ZStack(alignment:.topLeading) {
             Image(uiImage:image).resizable().frame(width:size.width,height:size.height)
             ForEach(pins.filter { $0.pin.pageID == page.id && $0.pin.valid }) { item in
-                Text(String(item.number)).font(.caption.bold()).foregroundColor(.white)
+                Text(item.label).font(.caption.bold()).foregroundColor(.white)
                     .padding(5).background(Circle().fill(Color.red))
                     .position(x: CGFloat(item.pin.x)*size.width,y:CGFloat(item.pin.y)*size.height)
                     .allowsHitTesting(false)
@@ -194,13 +194,14 @@ struct CloudPlanPinEditor: View {
     let pages: [CloudPlanPage]
     let pins: [CloudNumberedPin]
     let number: Int
+    var photoNumber: Int? = nil
     let language: String
     @Binding var pin: CloudPlanPin?
     @State private var open = false
     @State private var selected = ""
     var body: some View {
         if !pages.isEmpty {
-            Button(CloudMediaWords.pin(language) + (pin == nil ? "" : " · " + String(number))) {
+            Button(CloudMediaWords.pin(language) + (pin == nil ? "" : " · #" + String(number) + (photoNumber.map { "." + String($0) } ?? ""))) {
                 selected = pin?.pageID ?? pages.first?.id ?? ""
                 open = true
             }

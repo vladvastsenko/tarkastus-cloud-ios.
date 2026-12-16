@@ -158,8 +158,16 @@ enum ReportPDF {
                 }
                 if !photos.isEmpty {
                     blocks.append(.text(CloudMediaWords.categoryTitle(category,language),true))
-                    for (n,photo) in photos.enumerated() where filled(photo.caption) {
-                        blocks.append(.text(String(n+1) + ". " + photo.caption,false))
+                    for photo in photos {
+                        guard let originalIndex = o.photos.firstIndex(where: { $0.id == photo.id }) else { continue }
+                        let tag = "#" + String(index + 1) + "." + String(originalIndex + 1)
+                        if let plan = r.planPage(for: photo.planPin) {
+                            let link = CloudMediaWords.plans(language) + ": " + plan.title + " · " + String(plan.page + 1)
+                            let caption = filled(photo.caption) ? photo.caption + " · " : ""
+                            blocks.append(.text(tag + " · " + caption + link, false))
+                        } else if filled(photo.caption) {
+                            blocks.append(.text(tag + " · " + photo.caption, false))
+                        }
                     }
                     blocks.append(.reportPhotos(photos, r.resolvedPhotoCount, language))
                 }
@@ -444,7 +452,7 @@ enum ReportPDF {
                     for item in pins where item.pin.valid {
                         let center = CGPoint(x:rect.minX+CGFloat(item.pin.x)*rect.width,y:rect.minY+CGFloat(item.pin.y)*rect.height)
                         let attrs: [NSAttributedString.Key:Any] = [.font:pdfFont(10, bold: true),.foregroundColor:UIColor.white]
-                        let number = String(item.number) as NSString
+                        let number = item.label as NSString
                         let textSize = number.size(withAttributes:attrs)
                         let radius = max(9,textSize.width/2+3)
                         UIColor.systemRed.setFill()

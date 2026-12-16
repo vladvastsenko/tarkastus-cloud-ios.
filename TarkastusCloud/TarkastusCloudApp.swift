@@ -425,9 +425,7 @@ struct GeneralDraftView: View {
                 get: { report.planPages ?? [] },
                 set: { report.planPages = $0 }
             ), pins: report.numberedPins, language: appLanguage) { id in
-                for index in report.observations.indices where report.observations[index].planPin?.pageID == id {
-                    report.observations[index].planPin = nil
-                }
+                report.clearPins(on: id)
             }
             if report.kind != .custom || !report.observations.isEmpty {
             ForEach($report.observations, id: \.id) { $observation in
@@ -438,7 +436,9 @@ struct GeneralDraftView: View {
                     CloudPlanPinEditor(pages: report.planPages ?? [], pins: report.numberedPins,
                         number: (report.observations.firstIndex(where: { $0.id == observation.id }) ?? 0) + 1,
                         language: appLanguage, pin: $observation.planPin)
-                    CloudReportPhotosView(photos: $observation.photos, language: appLanguage)
+                    CloudReportPhotosView(photos: $observation.photos, language: appLanguage,
+                        pages: report.planPages ?? [], pins: report.numberedPins,
+                        observationNumber: (report.observations.firstIndex(where: { $0.id == observation.id }) ?? 0) + 1)
                     Button(UniversalEditorLabel.remove.text(appLanguage), role: .destructive) {
                         let id = observation.id
                         pendingRemoval = { report.observations.removeAll { $0.id == id } }

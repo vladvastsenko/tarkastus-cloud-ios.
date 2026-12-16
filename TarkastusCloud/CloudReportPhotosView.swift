@@ -3,6 +3,9 @@ import SwiftUI
 struct CloudReportPhotosView: View {
     @Binding var photos: [GeneralReportPhoto]
     let language: String
+    let pages: [CloudPlanPage]
+    let pins: [CloudNumberedPin]
+    let observationNumber: Int
     @State private var editing: GeneralReportPhoto?
     @State private var removing: String?
     @State private var confirmRemoval = false
@@ -29,6 +32,10 @@ struct CloudReportPhotosView: View {
                     }
                 }
                 TextField(CloudMediaWords.caption(language),text:$photo.caption,axis:.vertical)
+                if let index = photos.firstIndex(where: { $0.id == photo.id }) {
+                    CloudPlanPinEditor(pages: pages, pins: pins, number: observationNumber,
+                        photoNumber: index + 1, language: language, pin: $photo.planPin)
+                }
                 HStack {
                     Button(CloudMediaWords.edit(language)) { editing = photo }
                     Spacer()
