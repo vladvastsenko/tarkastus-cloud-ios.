@@ -29,6 +29,8 @@ final class CloudReportGroupingTests: XCTestCase {
         let keys = model.general.map { grouping.key(.init($0)) }
         XCTAssertEqual(keys[0], keys[3])
         XCTAssertNotEqual(keys[0], keys[1])
+        XCTAssertNotEqual(grouping.clientLabel(keys[0].client, sample: .init(model.general[0]), language: "en"),
+                          grouping.clientLabel(keys[1].client, sample: .init(model.general[1]), language: "en"))
         XCTAssertNotEqual(keys[0], keys[2])
         XCTAssertEqual(keys[4].site, .unassigned)
         var legacy = record("legacy", "", "", "Workshop", "")

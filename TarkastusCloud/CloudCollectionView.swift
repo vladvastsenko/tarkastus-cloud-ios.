@@ -8,7 +8,7 @@ struct CloudCollectionView: View {
     @EnvironmentObject private var network: CloudNetwork
     @EnvironmentObject private var ads: CloudAds
     let language: String
-    @State private var selected = Set<String>()
+    @Binding var selected: Set<String>
     @State private var grouped = true
     @State private var pdfLanguage = ""
     @State private var output: URL?

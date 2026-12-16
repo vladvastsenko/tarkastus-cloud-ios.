@@ -7,6 +7,7 @@ struct CloudEditableArchiveView: View {
     let appLanguage: String
     @State private var archiveQuery = ""
     @State private var archiveGrouped = false
+    @State private var selectedForCollection = Set<String>()
     @State private var removingReport: GeneralInspectionReport?
     @State private var confirmReportRemoval = false
     var body: some View {
@@ -25,7 +26,7 @@ struct CloudEditableArchiveView: View {
                             }
                         }
                     }
-                    NavigationLink { CloudCollectionView(language: appLanguage) } label: {
+                    NavigationLink { CloudCollectionView(language: appLanguage, selected: $selectedForCollection) } label: {
                         Label(CloudCollectionWords.title(appLanguage), systemImage: "doc.on.doc")
                     }
                     CloudReportGroupingPicker(grouped: $archiveGrouped, language: appLanguage)

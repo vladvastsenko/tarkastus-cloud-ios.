@@ -67,17 +67,31 @@ struct CloudReportGrouping {
         return .init(client: client, site: .manual(name, address))
     }
     func clientLabel(_ key: CloudReportGroupKey.Client, sample: Fields, language: String) -> String {
-        if case .registered(let id) = key, let name = customers.first(where: { $0.id == id })?.name, !name.isEmpty { return name }
+        if case .registered(let id) = key, let client = customers.first(where: { $0.id == id }), !client.name.isEmpty {
+            let peers = customers.filter { normalized($0.name) == normalized(client.name) }
+            guard peers.count > 1 else { return client.name }
+            return disambiguated(client.name, id: id, detail: [client.businessId, client.address].filter { !$0.isEmpty }.joined(separator: " · "))
+        }
         if key != .unassigned && !sample.customerName.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { return sample.customerName }
         return CloudGroupWords.text(.noClient, language)
     }
     func siteLabel(_ key: CloudReportGroupKey.Site, sample: Fields, language: String) -> String {
-        let names: [String]
-        if case .registered(let id) = key, let site = sites.first(where: { $0.id == id }) { names = [site.name, site.address] }
-        else if key == .unassigned { return CloudGroupWords.text(.noSite, language) }
-        else { names = [sample.siteName, sample.siteAddress] }
-        let title = names.filter { !$0.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }.joined(separator: " · ")
+        if case .registered(let id) = key, let site = sites.first(where: { $0.id == id }) {
+            let title = [site.name, site.address].filter { !$0.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }.joined(separator: " · ")
+            let peers = sites.filter {
+                $0.customerId == site.customerId && normalized($0.name) == normalized(site.name) &&
+                normalized($0.address) == normalized(site.address)
+            }
+            if title.isEmpty { return disambiguated(CloudGroupWords.text(.noSite, language), id: id) }
+            return peers.count > 1 ? disambiguated(title, id: id) : title
+        }
+        guard key != .unassigned else { return CloudGroupWords.text(.noSite, language) }
+        let title = [sample.siteName, sample.siteAddress].filter { !$0.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }.joined(separator: " · ")
+        if case .registered(let id) = key { return disambiguated(title.isEmpty ? CloudGroupWords.text(.noSite, language) : title, id: id) }
         return title.isEmpty ? CloudGroupWords.text(.noSite, language) : title
+    }
+    private func disambiguated(_ title: String, id: String, detail: String = "") -> String {
+        [title, detail, "#" + String(id.prefix(8))].filter { !$0.isEmpty }.joined(separator: " · ")
     }
     struct Group<T>: Identifiable {
         let key: CloudReportGroupKey
