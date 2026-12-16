@@ -17,8 +17,19 @@ struct BackupRestorePolicyTests {
         }
         let original = Data("original".utf8)
         let changed = Data("changed".utf8)
+        let checksums=BackupRestorePolicy.checksums(images:["a.jpg":original],pdfs:["a.pdf":changed])
+        try BackupRestorePolicy.verifyChecksums(checksums,images:["a.jpg":original],pdfs:["a.pdf":changed],required:true)
+        try BackupRestorePolicy.verifyChecksums(nil,images:[:],pdfs:[:],required:false)
+        for expected in [nil,checksums] as [[String:String]?] {
+            do {
+                try BackupRestorePolicy.verifyChecksums(expected,images:["a.jpg":changed],pdfs:["a.pdf":changed],required:true)
+                fatalError("Missing or damaged attachment checksum accepted")
+            } catch {}
+        }
         let existing = root.appendingPathComponent("existing.pdf")
         try original.write(to: existing)
+        do { _ = try BackupRestorePolicy.checkedData(existing,max:1);fatalError("Oversized input accepted") } catch {}
+        precondition(try! BackupRestorePolicy.checkedData(existing) == original)
         let same = try BackupRestorePolicy.plan(root: root, components: ["existing.pdf"], data: original)
         precondition(same == nil)
         for components in [["existing.pdf"], ["..", "unsafe.pdf"], ["existing.pdf", "child.pdf"]] {
