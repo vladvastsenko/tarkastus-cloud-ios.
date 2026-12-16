@@ -10,6 +10,8 @@ struct TarkastusCloudApp: App {
     @Environment(\.scenePhase) private var scenePhase
     @AppStorage("appLanguage") private var appLanguage = "en"
     @State private var archiveQuery = ""
+    @State private var removingReport: GeneralInspectionReport?
+    @State private var confirmReportRemoval = false
     var body: some Scene {
         WindowGroup {
             LanguageGate(personalName: store.archive.settings.inspectorName) {
@@ -50,6 +52,11 @@ struct TarkastusCloudApp: App {
                             NavigationLink(template.templateName) {
                                 GeneralDraftView(report: newDraft(template))
                             }
+                            .swipeActions(edge: .trailing, allowsFullSwipe: false) {
+                                Button(role: .destructive) { removingReport = template; confirmReportRemoval = true } label: {
+                                    Label(UniversalEditorLabel.remove.text(appLanguage), systemImage: "trash")
+                                }
+                            }
                         }
                     }
                     NavigationLink { CloudCollectionView(language: appLanguage) } label: {
@@ -65,11 +72,27 @@ struct TarkastusCloudApp: App {
                                     Text(report.siteAddress.isEmpty ? report.createdAt : report.siteAddress).font(.caption)
                                 }
                             }
+                            .swipeActions(edge: .trailing, allowsFullSwipe: false) {
+                                Button(role: .destructive) { removingReport = report; confirmReportRemoval = true } label: {
+                                    Label(UniversalEditorLabel.remove.text(appLanguage), systemImage: "trash")
+                                }
+                            }
                         }
                     }
 
                             }.navigationTitle("Archive")
                                 .searchable(text: $archiveQuery, prompt: Text(CloudReportSearch.title(appLanguage)))
+                                .confirmationDialog(UniversalEditorLabel.remove.text(appLanguage) + "?", isPresented: $confirmReportRemoval, titleVisibility: .visible) {
+                                    Button(UniversalEditorLabel.remove.text(appLanguage), role: .destructive) {
+                                        if let report = removingReport, premium.hasPremium || network.status == .online {
+                                            var next = store.archive
+                                            next.general.removeAll { $0.id == report.id }
+                                            _ = store.commit(next)
+                                        }
+                                        removingReport = nil
+                                    }
+                                    Button("Cancel", role: .cancel) { removingReport = nil }
+                                } message: { Text(removingReport?.templateName.isEmpty == false ? removingReport?.templateName ?? "" : removingReport?.title(language: appLanguage) ?? "") }
                                 .onDisappear { archiveQuery = "" }
                         } label: { Image(systemName: "folder") }
                     }
