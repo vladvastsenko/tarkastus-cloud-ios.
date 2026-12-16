@@ -42,14 +42,24 @@ final class LaunchPersistenceTests: XCTestCase {
         field.typeText(marker)
         // Close keyboard before terminating, letting the real autosave complete.
         XCTAssertEqual(field.value as? String, marker)
+        // The nested layout must really open; a crash here used to look like a missing title field.
+        try open("report-pdf-layout-open", in: app)
+        XCTAssertTrue(app.descendants(matching: .any)["report-pdf-layout-options"].firstMatch.waitForExistence(timeout: 10))
+        app.navigationBars.firstMatch.buttons.firstMatch.tap()
+        XCTAssertTrue(field.waitForExistence(timeout: 10))
+        XCTAssertEqual(field.value as? String, marker)
         app.navigationBars.firstMatch.buttons.firstMatch.tap()
         try open("home-archive", in: app)
-        XCTAssertTrue(app.staticTexts[marker].waitForExistence(timeout: 10))
+        let saved = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@ AND label == %@", "archive-report-", marker)).firstMatch
+        XCTAssertTrue(saved.waitForExistence(timeout: 10), app.debugDescription)
         app.terminate()
         app.launch()
         try ready(app)
         try open("home-archive", in: app)
-        XCTAssertTrue(app.staticTexts[marker].waitForExistence(timeout: 10), "Saved draft lost after restart")
+        XCTAssertTrue(saved.waitForExistence(timeout: 10), "Saved draft lost after restart")
+        saved.tap()
+        XCTAssertTrue(field.waitForExistence(timeout: 10))
+        XCTAssertEqual(field.value as? String, marker)
         XCTAssertEqual(app.state, .runningForeground)
     }
 }
