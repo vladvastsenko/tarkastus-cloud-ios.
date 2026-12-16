@@ -95,6 +95,7 @@ struct LanguageGate<Content: View>: View {
                         } label: {
                             Text("Continue").frame(maxWidth: .infinity).padding(.vertical, 8)
                         }.buttonStyle(.borderedProminent)
+                        .accessibilityIdentifier("onboarding-continue")
                     }
                 }
             } else if greeting {
