@@ -15,6 +15,12 @@ enum ReportPDF {
         case plan(CloudPlanPage, [CloudNumberedPin], String)
         case reportPhotos([GeneralReportPhoto], Int, String)
     }
+    private struct BandInput {
+        let placement:CloudPDFPlacement
+        let text:String
+        let path:String
+        let signature:Bool
+    }
     static func export(_ r: InspectionReport) throws -> URL {
         func tr(_ key: String) -> String { PDFTranslation.label(key, language: r.pdfLanguage.isEmpty ? (UserDefaults.standard.string(forKey: "defaultPDFLanguage") ?? "en") : r.pdfLanguage) }
         var blocks: [Block] = [.image(r.logoPath), .text(r.headerText, false), .text(tr("VALVONTAPÖYTÄKIRJA"), true)]
@@ -51,9 +57,18 @@ enum ReportPDF {
         func tr(_ key: String) -> String { PDFTranslation.label(key, language: language) }
         let title = r.title(language: language)
         var blocks: [Block] = []
+        var bands:[BandInput]=[]
+        let layout = r.includesSharedSettings ? r.pdfLayout : nil
+        func positioned(_ field:CloudPDFField,_ text:String="",_ path:String="")->Bool {
+            guard let p=layout?.placement(field) else {return false}
+            if p.enabled && (filled(text) || filled(path)) {
+                bands.append(BandInput(placement:p,text:text,path:path,signature:field == .signature))
+            }
+            return true
+        }
         if r.includesSharedSettings {
-            blocks.append(.image(r.logoPath))
-            blocks.append(.text(r.headerText, false))
+            if !positioned(.logo,"",r.logoPath) { blocks.append(.image(r.logoPath)) }
+            if !positioned(.header,r.headerText) { blocks.append(.text(r.headerText, false)) }
         }
         blocks.append(.text(title, true))
         func field(_ label: String, _ value: String) { if filled(value) { blocks.append(.text(tr(label) + ": " + value, false)) } }
@@ -142,29 +157,52 @@ enum ReportPDF {
         if r.kind != .freeform && r.kind != .custom { field("Yhteenveto", r.summary) }
         field("Tarkastuspäivä", r.inspectionDate)
         if r.includesSharedSettings {
-            field("Tarkastaja", r.inspectorName); field("Sertifikaatti", r.inspectorCertificateNumber)
-            field("Puhelin", r.inspectorPhone); field("Sähköposti", r.inspectorEmail)
-            blocks.append(.signature(r.signatureImagePath))
+            for (key,value) in [(CloudPDFField.inspector,r.inspectorName),(.certificate,r.inspectorCertificateNumber),(.phone,r.inspectorPhone),(.email,r.inspectorEmail)] where filled(value) {
+                if !positioned(key,tr(key.label)+": "+value) { field(key.label,value) }
+            }
+            if !positioned(.signature,"",r.signatureImagePath) { blocks.append(.signature(r.signatureImagePath)) }
         }
+        let footer = r.includesSharedSettings && !positioned(.footer,r.footerText) ? r.footerText : ""
         for plan in r.planPages ?? [] {
             blocks.append(.plan(plan, r.numberedPins.filter { $0.pin.pageID == plan.id }, language))
         }
         let detail = r.includesSharedSettings ? (r.siteAddress.isEmpty ? r.siteName : r.siteAddress) : ""
         let suffix = detail.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? "_" + String(r.id.prefix(8)) : "_" + detail
         let marked = Set(r.observations.flatMap(\.photos).map(\.annotatedPath).filter { !$0.isEmpty })
-        return try render(blocks, footer: r.includesSharedSettings ? r.footerText : "", missingPhoto: tr("Missing photo"), name: title + suffix, paper: r.resolvedPaper, quality: CloudPDFOptions.quality, marked: marked, preview: preview)
+        return try render(blocks, footer:footer, missingPhoto:tr("Missing photo"),name:title+suffix,paper:r.resolvedPaper,quality:CloudPDFOptions.quality,marked:marked,preview:preview,bands:bands,pageNumbers:r.pdfLayout?.pageNumbers ?? true)
     }
     private static func render(_ blocks: [Block], footer: String, missingPhoto: String, name: String,
                                paper: CloudPDFPaper = .a4, quality: CloudPDFQuality = .high,
-                               marked: Set<String> = [], preview: Bool = false) throws -> URL {
+                               marked: Set<String> = [], preview: Bool = false,
+                               bands:[BandInput]=[],pageNumbers:Bool=true) throws -> URL {
         let page = paper.bounds
-        let bottom = page.height - 72
+        let width = page.width - 72
+        let columnWidth=(width-12)/2
+        let font=UIFont.systemFont(ofSize:10)
+        struct BandItem { let placement:CloudPDFPlacement;let text:String;let image:UIImage?;let height:CGFloat }
+        let items:[BandItem]=try bands.map { item in
+            var image:UIImage?
+            if filled(item.path) {
+                guard let original=PhotoFiles.image(item.path),original.size.width>0,original.size.height>0 else {throw CocoaError(.fileReadCorruptFile)}
+                if item.signature {
+                    guard let cg=original.cgImage else {throw CocoaError(.fileReadCorruptFile)}
+                    image=UIImage(cgImage:try SignatureRaster.whiteBackground(cg),scale:original.scale,orientation:original.imageOrientation)
+                } else {image=original}
+            }
+            let h=item.text.isEmpty ? 0 : ceil((item.text as NSString).boundingRect(with:CGSize(width:columnWidth,height:10000),options:[.usesLineFragmentOrigin,.usesFontLeading],attributes:[.font:font],context:nil).height)
+            return BandItem(placement:item.placement,text:item.text,image:image,height:h+(image == nil ? 0 : 56)+6)
+        }
+        func bandHeight(_ bottom:Bool)->CGFloat {
+            [false,true].map {right in items.filter{$0.placement.bottom==bottom && $0.placement.right==right}.reduce(CGFloat.zero){$0+$1.height}}.max() ?? 0
+        }
+        let top=36+bandHeight(false)
+        let bottom=page.height-72-bandHeight(true)
+        guard bottom-top>=320 else {throw CocoaError(.fileWriteOutOfSpace)}
         typealias Draw = () -> Void
         var pages: [[Draw]] = [[]]
-        var y: CGFloat = 36
+        var y: CGFloat = top
         var photosOnPage = 0
-        let width = page.width - 72
-        func next() { pages.append([]); y = 36; photosOnPage = 0 }
+        func next() { pages.append([]); y = top; photosOnPage = 0 }
         func reserve(_ h: CGFloat) -> CGFloat { if y + h > bottom + 0.001 { next() }; let top = y; y += h; return top }
         func image(_ img: UIImage, _ rect: CGRect) {
             let scale = min(rect.width / img.size.width, rect.height / img.size.height)
@@ -281,7 +319,7 @@ enum ReportPDF {
             if separate && !pages.last!.isEmpty { next() }
             let gap: CGFloat = 6
             let cellWidth = (width - CGFloat(columns - 1) * gap) / CGFloat(columns)
-            let fullHeight = bottom - 36
+            let fullHeight = bottom - top
             let maxHeight = (fullHeight - CGFloat(rows - 1) * gap) / CGFloat(rows)
             let capacity = columns * rows
             var start = 0
@@ -415,9 +453,28 @@ enum ReportPDF {
             for (index, draws) in pages.enumerated() {
                 context.beginPage()
                 draws.forEach { $0() }
+                for isBottom in [false,true] {
+                    for right in [false,true] {
+                        let x=right ? page.width-36-columnWidth : 36
+                        var y=isBottom ? bottom : 36
+                        for item in items where item.placement.bottom==isBottom && item.placement.right==right && item.placement.pages.visible(index+1,pages.count) {
+                            if let img=item.image {
+                                let f=min(columnWidth/img.size.width,52/img.size.height)
+                                let w=img.size.width*f,h=img.size.height*f
+                                img.draw(in:CGRect(x:right ? x+columnWidth-w : x,y:y,width:w,height:h))
+                            }
+                            if !item.text.isEmpty {
+                                let style=NSMutableParagraphStyle();style.alignment=right ? .right : .left
+                                let shift:CGFloat=item.image == nil ? 0 : 56
+                                (item.text as NSString).draw(with:CGRect(x:x,y:y+shift,width:columnWidth,height:item.height-shift),options:[.usesLineFragmentOrigin,.usesFontLeading],attributes:[.font:font,.foregroundColor:UIColor.black,.paragraphStyle:style],context:nil)
+                            }
+                            y+=item.height
+                        }
+                    }
+                }
                 let attrs: [NSAttributedString.Key: Any] = [.font: UIFont.systemFont(ofSize: 9)]
                 if index == pages.count-1 && filled(footer) { (footer as NSString).draw(in: CGRect(x: 36, y: page.height - 64, width: width, height: 30), withAttributes: attrs) }
-                ("\(index+1)/\(pages.count)" as NSString).draw(at: CGPoint(x: page.width-65, y: page.height - 28), withAttributes: attrs)
+                if pageNumbers { ("\(index+1)/\(pages.count)" as NSString).draw(at: CGPoint(x: page.width-65, y: page.height - 28), withAttributes: attrs) }
             }
         }
         let directory = preview ? FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true) : try PDFArchive.directory()

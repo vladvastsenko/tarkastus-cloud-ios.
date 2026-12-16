@@ -57,3 +57,43 @@ enum CloudPDFWords {
     static func rows(_ l: String) -> String { CloudCustomWords.pick(l, ["Rows","Rivit","Rader","Rader","Rækker","Read","Rindas","Eilutės","Ряды","Zeilen","Lignes","Filas","Righe","Wiersze","Rijen","Linhas","Řádky","Riadky","Sorok","Rânduri","Редове","Redci","Vrstice","Γραμμές","Рядки"]) }
     static func separate(_ l: String) -> String { CloudCustomWords.pick(l, ["Separate photo pages","Erilliset kuvasivut","Separata fotosidor","Separate bildesider","Separate fotosider","Eraldi fotolehed","Atsevišķas foto lapas","Atskiri nuotraukų puslapiai","Отдельные фотостраницы","Separate Fotoseiten","Pages de photos séparées","Páginas de fotos separadas","Pagine foto separate","Oddzielne strony zdjęć","Afzonderlijke fotopagina's","Páginas de fotografias separadas","Samostatné stránky fotografií","Samostatné strany fotografií","Külön fényképoldalak","Pagini separate cu fotografii","Отделни страници със снимки","Odvojene stranice s fotografijama","Ločene strani s fotografijami","Ξεχωριστές σελίδες φωτογραφιών","Окремі сторінки з фото"]) }
 }
+
+enum CloudPDFPages: String, Codable, CaseIterable {
+    case all, first, last
+    func visible(_ page:Int,_ total:Int)->Bool {
+        self == .all || (self == .first && page == 1) || (self == .last && page == total)
+    }
+}
+enum CloudPDFField: String, Codable, CaseIterable {
+    case inspector, certificate, phone, email, header, footer, logo, signature
+    var label: String {
+        switch self {
+        case .inspector: return "Tarkastaja"
+        case .certificate: return "Sertifikaatti"
+        case .phone: return "Puhelin"
+        case .email: return "Sähköposti"
+        case .header: return "Ylätunniste"
+        case .footer: return "Alatunniste"
+        case .logo: return "Logo"
+        case .signature: return "Signature"
+        }
+    }
+}
+struct CloudPDFPlacement: Codable, Equatable {
+    var enabled = true
+    var right = false
+    var bottom = false
+    var pages: CloudPDFPages = .first
+}
+struct CloudPDFLayout: Codable, Equatable {
+    var fields: [String:CloudPDFPlacement] = [:]
+    var pageNumbers = true
+    // An absent entry uses the original body/legacy footer layout.
+    static func suggested(_ field:CloudPDFField)->CloudPDFPlacement {
+        CloudPDFPlacement(right:field == .logo || field == .signature,
+                          bottom:field == .footer || field == .signature,
+                          pages:field == .footer || field == .signature ? .last : .first)
+    }
+    func placement(_ field:CloudPDFField)->CloudPDFPlacement? { fields[field.rawValue] }
+    mutating func set(_ field:CloudPDFField,_ placement:CloudPDFPlacement?) { fields[field.rawValue]=placement }
+}

@@ -25,6 +25,7 @@ enum UniversalReportType: String, CaseIterable, Identifiable {
 struct GeneralInspectionReport: Codable, Equatable {
     var reportType: String? = nil
     var documentTitle: String? = nil
+    var pdfLayout: CloudPDFLayout? = nil
     var pdfPaper: String? = nil
     var pdfPhotosPerPage: Int? = nil
     var resolvedPaper: CloudPDFPaper { CloudPDFPaper(rawValue: pdfPaper ?? "") ?? CloudPDFOptions.defaultPaper }

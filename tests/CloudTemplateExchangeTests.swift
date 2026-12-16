@@ -3,6 +3,16 @@ import Foundation
 @main
 struct CloudTemplateExchangeTests {
     static func main() throws {
+        var layout=CloudPDFLayout()
+        precondition(layout.placement(.signature)==nil)
+        let p=CloudPDFLayout.suggested(.signature)
+        precondition(p.bottom && p.right && p.pages.visible(3,3) && !p.pages.visible(1,3))
+        layout.set(.signature,p)
+        layout.set(.email,.init(enabled:false))
+        let restored=try JSONDecoder().decode(CloudPDFLayout.self,from:JSONEncoder().encode(layout))
+        precondition(restored==layout && restored.placement(.email)?.enabled==false)
+        layout.set(.signature,nil)
+        precondition(layout.placement(.signature)==nil)
         let json = """
         {"version":1,"templates":[{"id":"android-template","title":"Test","sections":[{"id":"s","title":"Measurements","fields":[{"id":"f1","label":"Notes","kind":"TEXT","required":true,"options":[],"defaultValue":"Example","photoColumns":2,"photoRows":2,"separatePhotoPages":false},{"id":"f2","label":"Photos","kind":"PHOTOS","required":false,"options":[],"defaultValue":"","photoColumns":3,"photoRows":3,"separatePhotoPages":true},{"id":"f3","label":"When","kind":"DATE_TIME","required":false,"options":[],"defaultValue":"2026-12-15 09:30","photoColumns":2,"photoRows":2,"separatePhotoPages":false}]}]}]}
         """

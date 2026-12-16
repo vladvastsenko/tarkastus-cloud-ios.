@@ -349,6 +349,14 @@ struct GeneralDraftView: View {
                 ))
             }
             if report.includesSharedSettings {
+            NavigationLink {
+                Form {
+                    CloudLayoutFields(language:appLanguage,layout:Binding(
+                        get:{report.pdfLayout ?? (report.settingsSnapshotCreated ? nil : store.archive.settings.pdfLayout) ?? CloudPDFLayout()},
+                        set:{report.pdfLayout=$0}
+                    ))
+                }.navigationTitle(CloudPlacementWords.text(0,appLanguage))
+            } label: { Text(CloudPlacementWords.text(0,appLanguage)) }
             Section("Asiakas ja kohde") {
                 Picker("Asiakas", selection: $report.customerId) {
                     Text("—").tag("")
@@ -527,6 +535,7 @@ struct GeneralDraftView: View {
         if !report.includesSharedSettings { return }
         guard !report.settingsSnapshotCreated else { return }
         let settings = store.archive.settings
+        if report.pdfLayout == nil { report.pdfLayout=settings.pdfLayout }
         report.logoPath = settings.logoPath
         report.headerText = settings.headerText
         report.footerText = settings.footerText
