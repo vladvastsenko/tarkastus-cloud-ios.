@@ -41,6 +41,9 @@ struct CloudEditableArchiveView: View {
                                     Text(report.siteAddress.isEmpty ? report.createdAt : report.siteAddress).font(.caption)
                                 }
                             }
+                            .accessibilityLabel(Text(report.title(language: appLanguage)))
+                            .accessibilityValue(Text(report.siteAddress.isEmpty ? report.createdAt : report.siteAddress))
+                            .accessibilityIdentifier("archive-report-" + report.id)
                             .swipeActions(edge: .trailing, allowsFullSwipe: false) {
                                 Button(role: .destructive) { removingReport = report; confirmReportRemoval = true } label: {
                                     Label(UniversalEditorLabel.remove.text(appLanguage), systemImage: "trash")
