@@ -146,7 +146,7 @@ struct GeneralSettingsView: View {
         .navigationTitle("General settings")
         .sheet(isPresented: $drawingSignature) {
             SignatureDrawingView { data in
-                do { settings.signatureImagePath = try PhotoFiles.save(data) }
+                do { settings.signatureImagePath = try PhotoFiles.saveSignature(data) }
                 catch { store.errorMessage = AppMessage.error(error, fallback: "Local file operation failed.") }
             }
         }
@@ -158,7 +158,7 @@ struct GeneralSettingsView: View {
         }
         .onChange(of: signature) { item in
             Task { @MainActor in
-                do { if let data = try await item?.loadTransferable(type: Data.self) { settings.signatureImagePath = try PhotoFiles.save(data) } }
+                do { if let data = try await item?.loadTransferable(type: Data.self) { settings.signatureImagePath = try PhotoFiles.saveSignature(data) } }
                 catch { store.errorMessage = AppMessage.error(error, fallback: "Local file operation failed.") }
             }
         }

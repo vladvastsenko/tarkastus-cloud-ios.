@@ -51,6 +51,10 @@ jobs:
       - name: Import verified Android Cloud artwork
         run: bash scripts/fetch_android_icon.sh
       - run: python3 scripts/check_user_guide.py
+      - name: Test signature PNG and rendered PDF background
+        run: |
+          swiftc TarkastusCloud/SignatureRaster.swift tests/SignatureRasterTests.swift -o "$RUNNER_TEMP/signature-tests"
+          "$RUNNER_TEMP/signature-tests"
       - run: brew install xcodegen
       - name: Generate Firebase-free iOS project
         run: xcodegen generate

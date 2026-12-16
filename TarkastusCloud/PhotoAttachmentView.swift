@@ -13,6 +13,9 @@ enum PhotoFiles {
         try jpeg.write(to: directory.appendingPathComponent(name), options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])
         return name
     }
+    static func saveSignature(_ data: Data) throws -> String {
+        try savePNG(SignatureRaster.normalizedPNG(data))
+    }
     static func savePNG(_ data: Data, prefix: String = "") throws -> String {
         guard UIImage(data: data) != nil, prefix.isEmpty || prefix == "marked_" || prefix == "plan_" else { throw CocoaError(.fileReadCorruptFile) }
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)

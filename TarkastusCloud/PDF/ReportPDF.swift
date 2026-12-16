@@ -10,6 +10,7 @@ enum ReportPDF {
         case photos([String], Int)
         case photoGrid([String], columns: Int, rows: Int, separate: Bool)
         case image(String)
+        case signature(String)
         case table([String], [[String]])
         case plan(CloudPlanPage, [CloudNumberedPin], String)
         case reportPhotos([GeneralReportPhoto], Int, String)
@@ -41,7 +42,7 @@ enum ReportPDF {
         field("Tulos", tr(r.inspectionResult)); field("Päivä", r.inspectionDate); field("Lisätiedot", r.additionalNotes)
         field("Tarkastaja", r.inspectorName); field("Sertifikaatti", r.inspectorCertificateNumber)
         field("Puhelin", r.inspectorPhone); field("Sähköposti", r.inspectorEmail)
-        blocks.append(.image(r.signatureImagePath))
+        blocks.append(.signature(r.signatureImagePath))
         blocks.append(.photos(r.photos.map(\.filePath), 9))
         return try render(blocks, footer: r.footerText, missingPhoto: tr("Missing photo"), name: "valvontapoytakirja_" + (r.siteAddress.isEmpty ? r.siteName : r.siteAddress))
     }
@@ -87,7 +88,7 @@ enum ReportPDF {
                 case .signature:
                     if !f.attachments.isEmpty {
                         if filled(label) { blocks.append(.text(label, true)) }
-                        for path in f.attachments { blocks.append(.image(path)) }
+                        for path in f.attachments { blocks.append(.signature(path)) }
                     }
                 case .table:
                     let rows = f.rows.filter { row in row.contains { filled($0) } }
@@ -143,7 +144,7 @@ enum ReportPDF {
         if r.includesSharedSettings {
             field("Tarkastaja", r.inspectorName); field("Sertifikaatti", r.inspectorCertificateNumber)
             field("Puhelin", r.inspectorPhone); field("Sähköposti", r.inspectorEmail)
-            blocks.append(.image(r.signatureImagePath))
+            blocks.append(.signature(r.signatureImagePath))
         }
         for plan in r.planPages ?? [] {
             blocks.append(.plan(plan, r.numberedPins.filter { $0.pin.pageID == plan.id }, language))
@@ -319,6 +320,7 @@ enum ReportPDF {
             case let .text(value, _): guard filled(value) else { continue }
             case let .photos(paths, _), let .photoGrid(paths, _, _, _): guard !paths.isEmpty else { continue }
             case let .image(path): guard filled(path), PhotoFiles.image(path) != nil else { continue }
+            case let .signature(path): guard filled(path) else { continue }
             case let .table(columns, rows): guard !columns.isEmpty && !rows.isEmpty else { continue }
             case let .reportPhotos(photos, _, _): guard !photos.isEmpty else { continue }
             case .plan: break
@@ -350,6 +352,11 @@ enum ReportPDF {
                 y += heading ? 9 : 4
             case let .image(path):
                 guard let img = PhotoFiles.image(path) else { continue }
+                let top = reserve(70)
+                pages[pages.count-1].append { image(img, CGRect(x: 36, y: top, width: 180, height: 62)) }
+            case let .signature(path):
+                guard let original = PhotoFiles.image(path), let cg = original.cgImage else { throw CocoaError(.fileReadCorruptFile) }
+                let img = UIImage(cgImage: try SignatureRaster.whiteBackground(cg), scale: original.scale, orientation: original.imageOrientation)
                 let top = reserve(70)
                 pages[pages.count-1].append { image(img, CGRect(x: 36, y: top, width: 180, height: 62)) }
             case let .photos(paths, count):

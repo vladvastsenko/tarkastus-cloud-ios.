@@ -46,10 +46,9 @@ struct SignatureDrawingView: View {
         let size = CGSize(width: 1200, height: 600)
         let format = UIGraphicsImageRendererFormat()
         format.scale = 1
-        format.opaque = true
+        format.opaque = false
         let image = UIGraphicsImageRenderer(size: size, format: format).image { context in
-            UIColor.white.setFill()
-            context.fill(CGRect(origin: .zero, size: size))
+            context.cgContext.clear(CGRect(origin: .zero, size: size))
             let cg = context.cgContext
             cg.setStrokeColor(UIColor.black.cgColor)
             cg.setLineWidth(6)

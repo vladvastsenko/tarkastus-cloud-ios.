@@ -173,7 +173,7 @@ private struct CloudCustomValueEditor: View {
             Button("Draw signature") { drawing = true }
                 .sheet(isPresented: $drawing) {
                     SignatureDrawingView { data in
-                        do { field.attachments = [try PhotoFiles.save(data)] }
+                        do { field.attachments = [try PhotoFiles.saveSignature(data)] }
                         catch { store.errorMessage = AppMessage.error(error, fallback: "Local file operation failed.") }
                     }
                 }
