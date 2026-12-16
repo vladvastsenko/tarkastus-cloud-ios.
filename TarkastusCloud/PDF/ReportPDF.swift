@@ -50,7 +50,7 @@ enum ReportPDF {
         field("Puhelin", r.inspectorPhone); field("Sähköposti", r.inspectorEmail)
         blocks.append(.signature(r.signatureImagePath))
         blocks.append(.photos(r.photos.map(\.filePath), 9))
-        return try render(blocks, footer: r.footerText, missingPhoto: tr("Missing photo"), name: "valvontapoytakirja_" + (r.siteAddress.isEmpty ? r.siteName : r.siteAddress))
+        return try render(blocks, footer: r.footerText, missingPhoto: tr("Missing photo"), name: CloudPDFExchangePolicy.reportName(site:r.siteName,detail:r.siteAddress,title:tr("VALVONTAPÖYTÄKIRJA"),date:r.inspectionDate,fallback:String(r.id.prefix(8))))
     }
     static func export(_ r: GeneralInspectionReport, preview: Bool = false) throws -> URL {
         let language = r.pdfLanguage.isEmpty ? (UserDefaults.standard.string(forKey: "defaultPDFLanguage") ?? "en") : r.pdfLanguage
@@ -166,10 +166,10 @@ enum ReportPDF {
         for plan in r.planPages ?? [] {
             blocks.append(.plan(plan, r.numberedPins.filter { $0.pin.pageID == plan.id }, language))
         }
-        let detail = r.includesSharedSettings ? (r.siteAddress.isEmpty ? r.siteName : r.siteAddress) : ""
-        let suffix = detail.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? "_" + String(r.id.prefix(8)) : "_" + detail
+        let name = CloudPDFExchangePolicy.reportName(site:r.includesSharedSettings ? r.siteName : "",
+            detail:r.includesSharedSettings ? r.siteAddress : "",title:title,date:r.inspectionDate,fallback:String(r.id.prefix(8)))
         let marked = Set(r.observations.flatMap(\.photos).map(\.annotatedPath).filter { !$0.isEmpty })
-        return try render(blocks, footer:footer, missingPhoto:tr("Missing photo"),name:title+suffix,paper:r.resolvedPaper,quality:CloudPDFOptions.quality,marked:marked,preview:preview,bands:bands,pageNumbers:r.pdfLayout?.pageNumbers ?? true)
+        return try render(blocks, footer:footer, missingPhoto:tr("Missing photo"),name:name,paper:r.resolvedPaper,quality:CloudPDFOptions.quality,marked:marked,preview:preview,bands:bands,pageNumbers:r.pdfLayout?.pageNumbers ?? true)
     }
     private static func render(_ blocks: [Block], footer: String, missingPhoto: String, name: String,
                                paper: CloudPDFPaper = .a4, quality: CloudPDFQuality = .high,

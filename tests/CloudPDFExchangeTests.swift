@@ -4,6 +4,10 @@ import Foundation
 struct CloudPDFExchangeTests {
     static func main() {
         let p = CloudPDFExchangePolicy.self
+        precondition(p.reportName(site:"  Kohde A ",detail:"Asunto 12",title:"Tarkastuspöytäkirja",date:"2026-12-16",fallback:"ID") == "Kohde A_Asunto 12_Tarkastuspöytäkirja_2026-12-16")
+        precondition(p.reportName(site:"Äänekoski",detail:"äänekoski",title:"Report",date:"",fallback:"ID") == "Äänekoski_Report")
+        precondition(p.reportName(site:"",detail:"",title:"Свободный документ",date:"2026-12-16",fallback:"ID") == "Свободный документ_2026-12-16")
+        precondition(p.reportName(site:"",detail:"",title:"",date:"",fallback:"ID") == "ID")
         precondition(p.decide(local: nil, remote: nil) == .unchanged)
         precondition(p.decide(local: "same", remote: "same") == .unchanged)
         precondition(p.decide(local: "a", remote: nil) == .upload)

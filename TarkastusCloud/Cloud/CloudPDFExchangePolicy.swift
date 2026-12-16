@@ -5,6 +5,18 @@ enum CloudPDFExchangeDecision: Equatable {
 }
 
 enum CloudPDFExchangePolicy {
+    // Object first, optional clarification second, document title and date last.
+    // Avoid reintroducing suppressed project details into free-form file names.
+    static func reportName(site: String, detail: String, title: String, date: String, fallback: String) -> String {
+        let parts = [site, detail, title, date].map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
+        var seen = Set<String>()
+        let unique = parts.filter { value in
+            !value.isEmpty && seen.insert(value.folding(options:[.caseInsensitive,.diacriticInsensitive],locale:Locale(identifier:"en_US_POSIX"))).inserted
+        }
+        let name = unique.joined(separator:"_")
+        return name.isEmpty ? fallback : name
+    }
+
     static func validName(_ name: String) -> Bool {
         let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
         let lower = trimmed.lowercased()
