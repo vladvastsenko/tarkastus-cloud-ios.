@@ -44,7 +44,7 @@ struct SettingsView: View {
                 Form {
             NavigationLink("Google Drive") { CloudDriveView() }
             Section("Private backup") {
-                if !premium.canUseLocalBackups { NavigationLink("Premium") { CloudPremiumView() } }
+                if !premium.canUseLocalBackups { NavigationLink { CloudPremiumView() } label: { Text(verbatim: "Premium") } }
                 Button("Create backup") {
                     guard backupAllowed else { return }
                     do { backupURL = try PrivateBackup.create(store: store); backupError = "" }
