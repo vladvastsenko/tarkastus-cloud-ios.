@@ -19,7 +19,9 @@ struct CloudPlanPin: Codable, Equatable {
 struct CloudNumberedPin: Equatable, Identifiable {
     let number: Int
     let pin: CloudPlanPin
-    var id: Int { number }
+    var photoNumber: Int? = nil
+    var label: String { String(number) + (photoNumber.map { "." + String($0) } ?? "") }
+    var id: String { label }
 }
 enum CloudMediaWords {
     static func plans(_ l: String) -> String { CloudCustomWords.pick(l, ["Plans","Piirustukset","Ritningar","Tegninger","Tegninger","Joonised","Rasējumi","Brėžiniai","Чертежи","Pläne","Plans","Planos","Disegni","Rysunki","Tekeningen","Plantas","Výkresy","Výkresy","Tervrajzok","Planuri","Чертежи","Nacrti","Načrti","Σχέδια","Креслення"]) }

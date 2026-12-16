@@ -11,7 +11,7 @@ final class CloudPremium: ObservableObject {
     @Published private(set) var busy = false
     @Published private(set) var message = ""
 #if DEBUG
-    @Published var testPremium = UserDefaults.standard.object(forKey: "cloudTestPremium") as? Bool ?? true {
+    @Published var testPremium = UserDefaults.standard.object(forKey: "cloudTestPremium") == nil || UserDefaults.standard.bool(forKey: "cloudTestPremium") {
         didSet { UserDefaults.standard.set(testPremium, forKey: "cloudTestPremium") }
     }
 #endif

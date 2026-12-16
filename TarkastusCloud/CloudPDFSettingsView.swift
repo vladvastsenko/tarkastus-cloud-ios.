@@ -9,6 +9,7 @@ struct CloudPDFSettingsView: View {
     @AppStorage(CloudPDFOptions.qualityKey) private var quality = CloudPDFQuality.ordinary.rawValue
     var body: some View {
         Form {
+            PDFLanguagePicker()
             Picker(CloudPDFWords.paper(language), selection: $paper) {
                 ForEach(CloudPDFPaper.allCases) { Text($0.rawValue).tag($0.rawValue) }
             }
@@ -17,7 +18,7 @@ struct CloudPDFSettingsView: View {
             }
             Picker(CloudPDFWords.quality(language), selection: $quality) {
                 ForEach(CloudPDFQuality.allCases) { Text($0.title(language)).tag($0.rawValue) }
-            }
+            }.accessibilityIdentifier("settings-pdf-photo-quality")
             NavigationLink {
                 CloudLayoutDefaultsView(language:language,layout:store.archive.settings.pdfLayout ?? CloudPDFLayout())
             } label: { Text(CloudPlacementWords.text(0,language)) }

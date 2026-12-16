@@ -32,10 +32,30 @@ struct GeneralInspectionReport: Codable, Equatable {
     var resolvedPhotoCount: Int { CloudPDFOptions.photoCounts.contains(pdfPhotosPerPage ?? 0) ? (pdfPhotosPerPage ?? 4) : CloudPDFOptions.defaultCount }
     var customSections: [CloudCustomSection]? = nil
     var planPages: [CloudPlanPage]? = nil
+    func planPage(for pin: CloudPlanPin?) -> CloudPlanPage? {
+        guard let pin, pin.valid else { return nil }
+        return planPages?.first { $0.id == pin.pageID }
+    }
     var numberedPins: [CloudNumberedPin] {
-        observations.enumerated().compactMap { index, observation in
-            guard let pin = observation.planPin, pin.valid else { return nil }
-            return CloudNumberedPin(number: index + 1, pin: pin)
+        observations.enumerated().flatMap { index, observation -> [CloudNumberedPin] in
+            var pins: [CloudNumberedPin] = []
+            if let pin = observation.planPin, planPage(for: pin) != nil {
+                pins.append(CloudNumberedPin(number: index + 1, pin: pin))
+            }
+            for (photoIndex, photo) in observation.photos.enumerated() {
+                if let pin = photo.planPin, planPage(for: pin) != nil {
+                    pins.append(CloudNumberedPin(number: index + 1, pin: pin, photoNumber: photoIndex + 1))
+                }
+            }
+            return pins
+        }
+    }
+    mutating func clearPins(on pageID: String) {
+        for i in observations.indices {
+            if observations[i].planPin?.pageID == pageID { observations[i].planPin = nil }
+            for j in observations[i].photos.indices where observations[i].photos[j].planPin?.pageID == pageID {
+                observations[i].photos[j].planPin = nil
+            }
         }
     }
     var useSharedSettings: Bool? = nil
@@ -99,6 +119,7 @@ struct InspectionObservation: Codable, Equatable {
 }
 
 struct GeneralReportPhoto: Codable, Equatable {
+    var planPin: CloudPlanPin? = nil
     var category: String? = nil
     var id: String = UUID().uuidString.lowercased()
     var filePath: String
