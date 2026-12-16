@@ -34,6 +34,11 @@ final class LaunchPersistenceTests: XCTestCase {
         app.launchArguments = ["-AppleLanguages", "(en)", "-AppleLocale", "en_US", "-appLanguage", "en"]
         app.launch()
         try ready(app)
+        // Keep screenshots of the actual combined candidate on both simulator sizes.
+        let home = XCTAttachment(screenshot: app.screenshot())
+        home.name = "Android-style Home cards"
+        home.lifetime = .keepAlways
+        add(home)
         let marker = "CI-" + UUID().uuidString.prefix(8)
         try open("new-report-inspection", in: app)
         let field = app.textFields["report-title-field"]
