@@ -26,6 +26,8 @@ final class CloudPremium: ObservableObject {
 #endif
     }
 
+    var canUseLocalBackups: Bool { hasPremium }
+
     // Release access remains closed until the Drive OAuth production review is complete.
     var canUseDrive: Bool {
 #if DEBUG

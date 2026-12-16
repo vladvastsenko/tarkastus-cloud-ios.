@@ -17,6 +17,7 @@ struct SettingsView: View {
     @State private var pendingBackup: PrivateBackup?
     @State private var backupURL: URL?
     @State private var backupError = ""
+    private var backupAllowed: Bool { premium.canUseLocalBackups && store.isAvailable }
     var body: some View {
         Form {
             NavigationLink { CloudPremiumView() } label: {
@@ -43,12 +44,14 @@ struct SettingsView: View {
                 Form {
             NavigationLink("Google Drive") { CloudDriveView() }
             Section("Private backup") {
+                if !premium.canUseLocalBackups { NavigationLink("Premium") { CloudPremiumView() } }
                 Button("Create backup") {
+                    guard backupAllowed else { return }
                     do { backupURL = try PrivateBackup.create(store: store); backupError = "" }
                     catch { backupError = AppMessage.error(error, fallback: "Local file operation failed.") }
-                }
-                Button("Restore backup") { importingBackup = true }
-                if let backupURL { ShareLink(item: backupURL) { Text("Export backup") } }
+                }.disabled(!backupAllowed)
+                Button("Restore backup") { if backupAllowed { importingBackup = true } }.disabled(!backupAllowed)
+                if let backupURL, backupAllowed { ShareLink(item: backupURL) { Text("Export backup") } }
                 Text("Contains personal settings and reports. Do not save in the shared company folder.").font(.caption)
                 if !backupError.isEmpty { Text(backupError) }
             }
@@ -58,11 +61,13 @@ struct SettingsView: View {
             Button("Back") { dismiss() }
         }
         .fileImporter(isPresented: $importingBackup, allowedContentTypes: [.json]) { result in
+            guard backupAllowed else { pendingBackup = nil; return }
             do { pendingBackup = try PrivateBackup.read(result.get()); confirmRestore = true }
             catch { backupError = AppMessage.error(error, fallback: "Local file operation failed.") }
         }
         .confirmationDialog("Replace local archive?", isPresented: $confirmRestore, titleVisibility: .visible) {
             Button("Restore", role: .destructive) {
+                guard backupAllowed else { pendingBackup = nil; return }
                 do {
                     if let pendingBackup {
                         backupURL = try pendingBackup.restore(store: store)
@@ -74,6 +79,9 @@ struct SettingsView: View {
             }
             Button("Cancel", role: .cancel) { pendingBackup = nil }
         } message: { Text("A recovery copy of your current archive will be saved first.") }
+        .onChange(of: premium.canUseLocalBackups) { allowed in
+            if !allowed { pendingBackup = nil; confirmRestore = false; importingBackup = false }
+        }
         .navigationTitle("Settings and synchronization")
 
     }
