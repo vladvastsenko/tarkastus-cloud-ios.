@@ -85,7 +85,7 @@ struct PhotoAttachmentView: View {
         }
         if let error { Text(error).foregroundColor(.red) }
         }
-        .confirmationDialog("Remove photo?", isPresented: $confirmRemoval, titleVisibility: .visible) {
+        .confirmationDialog("Remove photo", isPresented: $confirmRemoval, titleVisibility: .visible) {
             Button("Remove photo", role: .destructive) { if let removing { paths.removeAll { $0 == removing } }; removing = nil }
             Button("Cancel", role: .cancel) { removing = nil }
         }
