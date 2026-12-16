@@ -26,7 +26,7 @@ jobs:
           "$RUNNER_TEMP/cloud-template-tests"
       - name: Test archive search
         run: |
-          swiftc TarkastusCloud/Models/CloudReportSearch.swift tests/CloudReportSearchTests.swift -o "$RUNNER_TEMP/cloud-search-tests"
+          swiftc TarkastusCloud/Models/CloudReportSearch.swift TarkastusCloud/Models/CloudCollectionPagination.swift tests/CloudReportSearchTests.swift -o "$RUNNER_TEMP/cloud-search-tests"
           "$RUNNER_TEMP/cloud-search-tests"
       - name: Test shared PDF exchange policy
         run: |

@@ -27,6 +27,7 @@ struct CloudNetworkGate<Content: View>: View {
     @EnvironmentObject private var premium: CloudPremium
     @AppStorage("appLanguage") private var language = "en"
     @State private var showPremium = false
+    @State private var showArchive = false
     @ViewBuilder var content: () -> Content
 
     private var blocked: Bool { !premium.hasPremium && network.status != .online }
@@ -47,6 +48,8 @@ struct CloudNetworkGate<Content: View>: View {
                         Text(words[0]).font(.title2.bold())
                         Text(words[1]).multilineTextAlignment(.center)
                     }
+                    Button { showArchive = true } label: { Label("PDF", systemImage: "folder") }
+                        .buttonStyle(.bordered)
                     Button {
                         showPremium = true
                     } label: {
@@ -56,6 +59,12 @@ struct CloudNetworkGate<Content: View>: View {
                 .padding(32)
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
                 .background(Color(uiColor: .systemBackground).ignoresSafeArea())
+            }
+        }
+        .sheet(isPresented: $showArchive) {
+            NavigationStack {
+                PDFArchiveView()
+                    .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Back") { showArchive = false } } }
             }
         }
         .sheet(isPresented: $showPremium) {
