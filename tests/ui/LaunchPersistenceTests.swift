@@ -34,6 +34,11 @@ final class LaunchPersistenceTests: XCTestCase {
         app.launchArguments = ["-AppleLanguages", "(en)", "-AppleLocale", "en_US", "-appLanguage", "en"]
         app.launch()
         try ready(app)
+        // Keep screenshots of the actual combined candidate on both simulator sizes.
+        let home = XCTAttachment(screenshot: app.screenshot())
+        home.name = "Android-style Home cards"
+        home.lifetime = .keepAlways
+        add(home)
         let marker = "CI-" + UUID().uuidString.prefix(8)
         try open("new-report-inspection", in: app)
         let field = app.textFields["report-title-field"]
@@ -42,14 +47,33 @@ final class LaunchPersistenceTests: XCTestCase {
         field.typeText(marker)
         // Close keyboard before terminating, letting the real autosave complete.
         XCTAssertEqual(field.value as? String, marker)
+        // The nested layout must really open; a crash here used to look like a missing title field.
+        try open("report-pdf-layout-open", in: app)
+        XCTAssertTrue(app.descendants(matching: .any)["report-pdf-layout-options"].firstMatch.waitForExistence(timeout: 10))
+        app.navigationBars.firstMatch.buttons.firstMatch.tap()
+        XCTAssertTrue(field.waitForExistence(timeout: 10))
+        XCTAssertEqual(field.value as? String, marker)
         app.navigationBars.firstMatch.buttons.firstMatch.tap()
         try open("home-archive", in: app)
-        XCTAssertTrue(app.staticTexts[marker].waitForExistence(timeout: 10))
+        let saved = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@ AND label == %@", "archive-report-", marker)).firstMatch
+        XCTAssertTrue(saved.waitForExistence(timeout: 10), app.debugDescription)
         app.terminate()
         app.launch()
         try ready(app)
         try open("home-archive", in: app)
-        XCTAssertTrue(app.staticTexts[marker].waitForExistence(timeout: 10), "Saved draft lost after restart")
+        XCTAssertTrue(saved.waitForExistence(timeout: 10), "Saved draft lost after restart")
+        let grouping = app.buttons["Client → Site"].firstMatch
+        XCTAssertTrue(grouping.waitForExistence(timeout: 10))
+        grouping.tap()
+        XCTAssertTrue(app.staticTexts["No linked client → No linked site"].waitForExistence(timeout: 10))
+        XCTAssertTrue(saved.waitForExistence(timeout: 10), "The existing draft disappeared under grouping")
+        let ungrouped = app.buttons["All reports"].firstMatch
+        XCTAssertTrue(ungrouped.waitForExistence(timeout: 10))
+        ungrouped.tap()
+        XCTAssertTrue(saved.waitForExistence(timeout: 10))
+        saved.tap()
+        XCTAssertTrue(field.waitForExistence(timeout: 10))
+        XCTAssertEqual(field.value as? String, marker)
         XCTAssertEqual(app.state, .runningForeground)
     }
 }
