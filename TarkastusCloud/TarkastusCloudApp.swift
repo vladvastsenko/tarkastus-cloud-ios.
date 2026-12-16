@@ -8,6 +8,7 @@ struct TarkastusCloudApp: App {
     @StateObject private var network = CloudNetwork()
     @StateObject private var ads = CloudAds()
     @Environment(\.scenePhase) private var scenePhase
+    @Environment(\.colorScheme) private var colorScheme
     @AppStorage("appLanguage") private var appLanguage = "en"
     @State private var archiveQuery = ""
     @State private var removingReport: GeneralInspectionReport?
@@ -19,19 +20,40 @@ struct TarkastusCloudApp: App {
             CloudNetworkGate {
             NavigationStack {
                 ScrollView {
-                    VStack(alignment: .leading, spacing: 24) {
-                        Text("Choose the type of report to create.").font(.title3)
+                    VStack(alignment: .leading, spacing: 12) {
+                        Text("Choose the type of report to create.")
+                            .font(.title3.weight(.semibold))
+                            .foregroundStyle(CloudHomePalette.ink(colorScheme))
                         ForEach(UniversalReportType.allCases) { type in
                             NavigationLink {
                                 GeneralDraftView(report: GeneralInspectionReport(reportType: type.rawValue))
                             } label: {
-                                Text(type.title(language: appLanguage))
-                                    .frame(maxWidth: .infinity).padding(.vertical, 10)
-                            }.buttonStyle(.borderedProminent)
+                                Label(type.title(language: appLanguage), systemImage: type.homeSymbol)
+                                    .font(.body.weight(.semibold))
+                                    .foregroundStyle(CloudHomePalette.ink(colorScheme))
+                                    .labelStyle(CloudHomeLabelStyle())
+                                    .multilineTextAlignment(.leading)
+                                    .frame(maxWidth: .infinity, minHeight: 64, alignment: .leading)
+                                    .padding(.horizontal, 16)
+                                    .background(CloudHomePalette.card(colorScheme), in: RoundedRectangle(cornerRadius: 12))
+                                    .overlay {
+                                        RoundedRectangle(cornerRadius: 12)
+                                            .strokeBorder(CloudHomePalette.border(colorScheme), lineWidth: 1)
+                                            .allowsHitTesting(false)
+                                    }
+                                    .contentShape(RoundedRectangle(cornerRadius: 12))
+                            }
+                            .buttonStyle(CloudHomeCardStyle())
                             .accessibilityIdentifier("new-report-" + type.rawValue)
                         }
-                    }.padding(24).padding(.top, 32)
+                    }
+                    .frame(maxWidth: 760)
+                    .padding(16)
+                    .frame(maxWidth: .infinity)
                 }
+                .background(CloudHomePalette.canvas(colorScheme).ignoresSafeArea())
+                .toolbarBackground(CloudHomePalette.header(colorScheme), for: .navigationBar)
+                .toolbarBackground(.visible, for: .navigationBar)
                 .safeAreaInset(edge: .bottom) {
                     if CloudAds.allowed(premium, network) && ads.ready {
                         CloudTestBanner().frame(width: 320, height: 50)
@@ -106,11 +128,11 @@ struct TarkastusCloudApp: App {
                 .navigationBarTitleDisplayMode(.inline)
                 .toolbar {
                     ToolbarItem(placement: .principal) {
-                        Image("CloudHeaderIcon").resizable().scaledToFit().frame(width: 34, height: 34)
+                        Image("CloudHeaderIcon").resizable().scaledToFit().frame(width: 32, height: 32)
                             .accessibilityLabel(Text("Tarkastus Cloud"))
                     }
                 }
-                .tint(CloudBrand.accent)
+                .tint(CloudHomePalette.accent(colorScheme))
                 .toolbar {
                     ToolbarItemGroup(placement: .navigationBarTrailing) {
                         NavigationLink { CloudPremiumView() } label: {
@@ -642,4 +664,65 @@ private func newDraft(_ template: GeneralInspectionReport) -> GeneralInspectionR
         return copy
     }
     return report
+}
+
+// The Android Cloud palette is the light theme reference. Use semantic
+// surfaces in dark mode rather than forcing those light colors.
+private enum CloudHomePalette {
+    static func accent(_ scheme: ColorScheme) -> Color {
+        scheme == .dark ? Color(red: 0.56, green: 0.76, blue: 1) : rgb(0x1E5B91)
+    }
+    static func canvas(_ scheme: ColorScheme) -> Color {
+        scheme == .dark ? Color(uiColor: .systemBackground) : rgb(0xF0F7FF)
+    }
+    static func card(_ scheme: ColorScheme) -> Color {
+        scheme == .dark ? Color(uiColor: .secondarySystemBackground) : .white
+    }
+    static func border(_ scheme: ColorScheme) -> Color {
+        scheme == .dark ? Color(uiColor: .separator) : rgb(0xD3E1EF)
+    }
+    static func header(_ scheme: ColorScheme) -> Color {
+        scheme == .dark ? Color(uiColor: .secondarySystemBackground) : rgb(0xDEEEFF)
+    }
+    static func ink(_ scheme: ColorScheme) -> Color {
+        scheme == .dark ? .primary : rgb(0x1C302C)
+    }
+    private static func rgb(_ hex: UInt32) -> Color {
+        Color(red: Double((hex >> 16) & 255) / 255,
+              green: Double((hex >> 8) & 255) / 255,
+              blue: Double(hex & 255) / 255)
+    }
+}
+
+private struct CloudHomeLabelStyle: LabelStyle {
+    @Environment(\.colorScheme) private var colorScheme
+    func makeBody(configuration: Configuration) -> some View {
+        HStack(spacing: 12) {
+            configuration.icon
+                .foregroundStyle(CloudHomePalette.accent(colorScheme))
+                .accessibilityHidden(true)
+            configuration.title.padding(.vertical, 10)
+        }
+    }
+}
+
+private struct CloudHomeCardStyle: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label.opacity(configuration.isPressed ? 0.75 : 1)
+    }
+}
+
+private extension UniversalReportType {
+    var homeSymbol: String {
+        switch self {
+        case .inspection: "doc.text.magnifyingglass"
+        case .defects: "exclamationmark.triangle"
+        case .handover: "checkmark.seal"
+        case .warranty: "shield"
+        case .visit: "mappin"
+        case .supervision: "checklist"
+        case .custom: "doc.badge.plus"
+        case .freeform: "square.and.pencil"
+        }
+    }
 }
