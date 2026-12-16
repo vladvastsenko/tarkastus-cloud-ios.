@@ -4,6 +4,8 @@ struct CloudReportPhotosView: View {
     @Binding var photos: [GeneralReportPhoto]
     let language: String
     @State private var editing: GeneralReportPhoto?
+    @State private var removing: String?
+    @State private var confirmRemoval = false
     var body: some View {
         PhotoAttachmentView(paths: Binding(
             get: { photos.map(\.filePath) },
@@ -34,11 +36,18 @@ struct CloudReportPhotosView: View {
                         Button(CloudMediaWords.original(language)) { photo.annotatedPath = "" }
                     }
                     Button(role: .destructive) {
-                        let id = photo.id
-                        photos.removeAll { $0.id == id }
+                        removing = photo.id
+                        confirmRemoval = true
                     } label: { Image(systemName: "trash") }.accessibilityLabel(Text("Remove photo"))
                 }.buttonStyle(.borderless)
             }
+        }
+        .confirmationDialog(UniversalEditorLabel.remove.text(language) + "?", isPresented: $confirmRemoval, titleVisibility: .visible) {
+            Button(UniversalEditorLabel.remove.text(language), role: .destructive) {
+                if let removing { photos.removeAll { $0.id == removing } }
+                removing = nil
+            }
+            Button("Cancel", role: .cancel) { removing = nil }
         }
         .sheet(item: Binding(
             get: { editing.map { CloudPhotoEditItem(photo: $0) } },
