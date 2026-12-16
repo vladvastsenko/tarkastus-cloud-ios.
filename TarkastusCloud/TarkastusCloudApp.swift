@@ -9,9 +9,6 @@ struct TarkastusCloudApp: App {
     @StateObject private var ads = CloudAds()
     @Environment(\.scenePhase) private var scenePhase
     @AppStorage("appLanguage") private var appLanguage = "en"
-    @State private var archiveQuery = ""
-    @State private var removingReport: GeneralInspectionReport?
-    @State private var confirmReportRemoval = false
     var body: some Scene {
         WindowGroup {
             LanguageGate(personalName: store.archive.settings.inspectorName) {
@@ -45,56 +42,7 @@ struct TarkastusCloudApp: App {
                 .toolbar {
                     ToolbarItem(placement: .navigationBarLeading) {
                         NavigationLink {
-                            List {
-                    NavigationLink("PDF") { PDFArchiveView() }
-                    Section("Mallit") {
-                        CloudTemplateTransferView(language: appLanguage)
-                        ForEach(store.archive.general.filter { !$0.templateName.isEmpty && matches($0) }, id: \.id) { template in
-                            NavigationLink(template.templateName) {
-                                GeneralDraftView(report: newDraft(template))
-                            }
-                            .swipeActions(edge: .trailing, allowsFullSwipe: false) {
-                                Button(role: .destructive) { removingReport = template; confirmReportRemoval = true } label: {
-                                    Label(UniversalEditorLabel.remove.text(appLanguage), systemImage: "trash")
-                                }
-                            }
-                        }
-                    }
-                    NavigationLink { CloudCollectionView(language: appLanguage) } label: {
-                        Label(CloudCollectionWords.title(appLanguage), systemImage: "doc.on.doc")
-                    }
-                    Section("Tallennetut") {
-                        ForEach(store.archive.general.filter { $0.templateName.isEmpty && matches($0) }, id: \.id) { report in
-                            NavigationLink {
-                                GeneralDraftView(report: report)
-                            } label: {
-                                VStack(alignment: .leading) {
-                                    Text(report.title(language: appLanguage))
-                                    Text(report.siteAddress.isEmpty ? report.createdAt : report.siteAddress).font(.caption)
-                                }
-                            }
-                            .swipeActions(edge: .trailing, allowsFullSwipe: false) {
-                                Button(role: .destructive) { removingReport = report; confirmReportRemoval = true } label: {
-                                    Label(UniversalEditorLabel.remove.text(appLanguage), systemImage: "trash")
-                                }
-                            }
-                        }
-                    }
-
-                            }.navigationTitle("Archive")
-                                .searchable(text: $archiveQuery, prompt: Text(CloudReportSearch.title(appLanguage)))
-                                .confirmationDialog(UniversalEditorLabel.remove.text(appLanguage) + "?", isPresented: $confirmReportRemoval, titleVisibility: .visible) {
-                                    Button(UniversalEditorLabel.remove.text(appLanguage), role: .destructive) {
-                                        if let report = removingReport, premium.hasPremium || network.status == .online {
-                                            var next = store.archive
-                                            next.general.removeAll { $0.id == report.id }
-                                            _ = store.commit(next)
-                                        }
-                                        removingReport = nil
-                                    }
-                                    Button("Cancel", role: .cancel) { removingReport = nil }
-                                } message: { Text(removingReport?.templateName.isEmpty == false ? removingReport?.templateName ?? "" : removingReport?.title(language: appLanguage) ?? "") }
-                                .onDisappear { archiveQuery = "" }
+                            CloudEditableArchiveView(appLanguage: appLanguage)
                         } label: { Image(systemName: "folder") }
                         .accessibilityIdentifier("home-archive")
                     }
@@ -118,7 +66,6 @@ struct TarkastusCloudApp: App {
                         NavigationLink(destination: SettingsView(settings: store.archive.settings)) { Image(systemName: "gearshape") }
                     }
                 }
-                .environmentObject(store)
                 .alert("Error", isPresented: Binding(get: { store.errorMessage != nil }, set: { if !$0 { store.errorMessage = nil } })) {
                     Button("OK") { store.errorMessage = nil }
                 } message: { Text(store.errorMessage ?? "") }
@@ -126,6 +73,7 @@ struct TarkastusCloudApp: App {
             }
             }
             }
+            .environmentObject(store)
             .environmentObject(ads)
             .environmentObject(network)
             .environmentObject(premium)
@@ -140,14 +88,7 @@ struct TarkastusCloudApp: App {
             }
         }
     }
-    private func matches(_ report: GeneralInspectionReport) -> Bool {
-        CloudReportSearch.matches(archiveQuery, fields: [
-            report.customerName, report.siteName, report.siteAddress, report.customerAddress,
-            report.documentTitle ?? "", report.templateName, report.inspectorName,
-            report.clientOrRepresentative, report.folderPath, report.title(language: appLanguage),
-            report.kind.title(language: appLanguage)
-        ] + CloudReportSearch.dateFields(report.createdAt) + CloudReportSearch.dateFields(report.inspectionDate))
-    }
+
 }
 
 struct ReportDraftView: View {
@@ -352,6 +293,9 @@ struct GeneralDraftView: View {
     @State private var pendingRemoval: (() -> Void)?
     @State private var confirmRemoval = false
     var body: some View {
+        // NavigationLink evaluates destination builders eagerly. Capture the value while
+        // this editor's environment is installed, not inside a destination Binding getter.
+        let defaultPDFLayout = store.archive.settings.pdfLayout
         Form {
             Picker("PDF language", selection: $report.pdfLanguage) {
                 Text("Default").tag("")
@@ -381,11 +325,13 @@ struct GeneralDraftView: View {
             NavigationLink {
                 Form {
                     CloudLayoutFields(language:appLanguage,layout:Binding(
-                        get:{report.pdfLayout ?? (report.settingsSnapshotCreated ? nil : store.archive.settings.pdfLayout) ?? CloudPDFLayout()},
+                        get:{report.pdfLayout ?? (report.settingsSnapshotCreated ? nil : defaultPDFLayout) ?? CloudPDFLayout()},
                         set:{report.pdfLayout=$0}
                     ))
                 }.navigationTitle(CloudPlacementWords.text(0,appLanguage))
+                   .accessibilityIdentifier("report-pdf-layout-options")
             } label: { Text(CloudPlacementWords.text(0,appLanguage)) }
+                .accessibilityIdentifier("report-pdf-layout-open")
             Section("Asiakas ja kohde") {
                 Picker("Asiakas", selection: $report.customerId) {
                     Text("—").tag("")
@@ -573,7 +519,7 @@ struct GeneralDraftView: View {
             guard editorInitialized, value != lastPersistedDraft else { return }
             // Persist edits atomically, including those made immediately before going offline.
             // Keep the PDF/settings snapshot behavior of the explicit Save and Export actions.
-            if store.save(value) { lastPersistedDraft = value }
+            if store.save(value, notify: false) { lastPersistedDraft = value }
         }
     }
     private func applySettings() {
@@ -609,7 +555,7 @@ private func newDraft(_ template: InspectionReport) -> InspectionReport {
     report.workEndDate = ""
     return report
 }
-private func newDraft(_ template: GeneralInspectionReport) -> GeneralInspectionReport {
+func newDraft(_ template: GeneralInspectionReport) -> GeneralInspectionReport {
     var report = template
     report.id = UUID().uuidString.lowercased()
     report.templateName = ""

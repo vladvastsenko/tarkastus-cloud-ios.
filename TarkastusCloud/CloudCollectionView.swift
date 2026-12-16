@@ -8,13 +8,22 @@ struct CloudCollectionView: View {
     @EnvironmentObject private var network: CloudNetwork
     @EnvironmentObject private var ads: CloudAds
     let language: String
-    @State private var selected = Set<String>()
+    @Binding var selected: Set<String>
+    @State private var grouped = true
     @State private var pdfLanguage = ""
     @State private var output: URL?
     @State private var error: String?
     private var reports: [GeneralInspectionReport] { store.archive.general.filter { $0.templateName.isEmpty } }
     private var chosen: [GeneralInspectionReport] { reports.filter { selected.contains($0.id) } }
-    private var siteKey: CloudCollectionPolicy.Key? { chosen.first.map(CloudCollectionPolicy.key) }
+    private var grouping: CloudReportGrouping { CloudReportGrouping(store.archive) }
+    private func key(_ report: GeneralInspectionReport) -> CloudReportGroupKey { grouping.key(.init(report)) }
+    private var siteKey: CloudReportGroupKey? { chosen.first.map(key) }
+    private func eligible(_ report: GeneralInspectionReport) -> Bool {
+        let current = key(report)
+        guard current.site != .unassigned else { return false }
+        if case .manual(_, let address) = current.site, address.isEmpty || current.client == .unassigned { return false }
+        return siteKey.map { $0 == current } ?? true
+    }
     var body: some View {
         List {
             Text(CloudCollectionWords.instruction(language)).font(.footnote)
@@ -22,7 +31,11 @@ struct CloudCollectionView: View {
                 ForEach(AppLanguage.allCases) { item in Text(item.name).tag(item.rawValue) }
             }
             .onChange(of: pdfLanguage) { _ in output = nil }
-            ForEach(reports, id: \.id) { report in
+            CloudReportGroupingPicker(grouped: $grouped, language: language)
+            Text(CloudGroupWords.text(.count, language) + ": " + String(chosen.count))
+                .accessibilityIdentifier("combined-selected-count")
+            CloudGroupedReports(values: reports, itemID: \.id, grouping: grouping,
+                                grouped: grouped, language: language, fields: CloudReportGrouping.Fields.init) { report in
                 Button {
                     if selected.contains(report.id) { selected.remove(report.id) }
                     else { selected.insert(report.id) }
@@ -37,7 +50,8 @@ struct CloudCollectionView: View {
                         Image(systemName: selected.contains(report.id) ? "checkmark.circle.fill" : "circle")
                     }
                 }
-                .disabled(siteKey.map { $0 != CloudCollectionPolicy.key(report) } ?? false)
+                .disabled(!selected.contains(report.id) && !eligible(report))
+                .accessibilityIdentifier("combined-report-" + report.id)
             }
             Button("Luo PDF") { create() }
                 .disabled(chosen.count < 2 || !store.isAvailable || (!premium.hasPremium && network.status != .online))
@@ -54,7 +68,8 @@ struct CloudCollectionView: View {
         do {
             let records = chosen
             guard records.count >= 2, records.count <= 100,
-                  Set(records.map(CloudCollectionPolicy.key)).count == 1,
+                  records.allSatisfy(eligible),
+                  Set(records.map(key)).count == 1,
                   records.allSatisfy(\.customRequiredFieldsFilled),
                   premium.hasPremium || network.status == .online else { throw CocoaError(.fileReadCorruptFile) }
             let merged = PDFDocument()

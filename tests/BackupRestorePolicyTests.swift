@@ -30,6 +30,11 @@ struct BackupRestorePolicyTests {
         try original.write(to: existing)
         do { _ = try BackupRestorePolicy.checkedData(existing,max:1);fatalError("Oversized input accepted") } catch {}
         precondition(try! BackupRestorePolicy.checkedData(existing) == original)
+        let replaced = root.appendingPathComponent("replaced-backup.json")
+        try original.write(to: replaced)
+        precondition(try! BackupRestorePolicy.checkedData(replaced) == original)
+        try changed.write(to: replaced, options: [.atomic])
+        precondition(try! BackupRestorePolicy.checkedData(replaced) == changed)
         let same = try BackupRestorePolicy.plan(root: root, components: ["existing.pdf"], data: original)
         precondition(same == nil)
         for components in [["existing.pdf"], ["..", "unsafe.pdf"], ["existing.pdf", "child.pdf"]] {
