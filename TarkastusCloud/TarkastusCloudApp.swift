@@ -73,6 +73,9 @@ struct TarkastusCloudApp: App {
                                     Text(report.siteAddress.isEmpty ? report.createdAt : report.siteAddress).font(.caption)
                                 }
                             }
+                            .accessibilityLabel(Text(report.title(language: appLanguage)))
+                            .accessibilityValue(Text(report.siteAddress.isEmpty ? report.createdAt : report.siteAddress))
+                            .accessibilityIdentifier("archive-report-" + report.id)
                             .swipeActions(edge: .trailing, allowsFullSwipe: false) {
                                 Button(role: .destructive) { removingReport = report; confirmReportRemoval = true } label: {
                                     Label(UniversalEditorLabel.remove.text(appLanguage), systemImage: "trash")
@@ -94,6 +97,7 @@ struct TarkastusCloudApp: App {
                                     }
                                     Button("Cancel", role: .cancel) { removingReport = nil }
                                 } message: { Text(removingReport?.templateName.isEmpty == false ? removingReport?.templateName ?? "" : removingReport?.title(language: appLanguage) ?? "") }
+                                .onAppear { store.refreshArchiveView() }
                                 .onDisappear { archiveQuery = "" }
                         } label: { Image(systemName: "folder") }
                         .accessibilityIdentifier("home-archive")
@@ -118,7 +122,6 @@ struct TarkastusCloudApp: App {
                         NavigationLink(destination: SettingsView(settings: store.archive.settings)) { Image(systemName: "gearshape") }
                     }
                 }
-                .environmentObject(store)
                 .alert("Error", isPresented: Binding(get: { store.errorMessage != nil }, set: { if !$0 { store.errorMessage = nil } })) {
                     Button("OK") { store.errorMessage = nil }
                 } message: { Text(store.errorMessage ?? "") }
@@ -126,6 +129,7 @@ struct TarkastusCloudApp: App {
             }
             }
             }
+            .environmentObject(store)
             .environmentObject(ads)
             .environmentObject(network)
             .environmentObject(premium)
@@ -352,6 +356,9 @@ struct GeneralDraftView: View {
     @State private var pendingRemoval: (() -> Void)?
     @State private var confirmRemoval = false
     var body: some View {
+        // Capture the value while the editor's environment is installed, not from an
+        // eagerly evaluated NavigationLink destination Binding getter.
+        let defaultPDFLayout = store.archive.settings.pdfLayout
         Form {
             Picker("PDF language", selection: $report.pdfLanguage) {
                 Text("Default").tag("")
@@ -381,11 +388,13 @@ struct GeneralDraftView: View {
             NavigationLink {
                 Form {
                     CloudLayoutFields(language:appLanguage,layout:Binding(
-                        get:{report.pdfLayout ?? (report.settingsSnapshotCreated ? nil : store.archive.settings.pdfLayout) ?? CloudPDFLayout()},
+                        get:{report.pdfLayout ?? (report.settingsSnapshotCreated ? nil : defaultPDFLayout) ?? CloudPDFLayout()},
                         set:{report.pdfLayout=$0}
                     ))
                 }.navigationTitle(CloudPlacementWords.text(0,appLanguage))
+                   .accessibilityIdentifier("report-pdf-layout-options")
             } label: { Text(CloudPlacementWords.text(0,appLanguage)) }
+                .accessibilityIdentifier("report-pdf-layout-open")
             Section("Asiakas ja kohde") {
                 Picker("Asiakas", selection: $report.customerId) {
                     Text("—").tag("")
@@ -573,7 +582,7 @@ struct GeneralDraftView: View {
             guard editorInitialized, value != lastPersistedDraft else { return }
             // Persist edits atomically, including those made immediately before going offline.
             // Keep the PDF/settings snapshot behavior of the explicit Save and Export actions.
-            if store.save(value) { lastPersistedDraft = value }
+            if store.save(value, notify: false) { lastPersistedDraft = value }
         }
     }
     private func applySettings() {
