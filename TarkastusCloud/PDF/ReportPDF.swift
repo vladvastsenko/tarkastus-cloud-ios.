@@ -1,6 +1,7 @@
 import UIKit
 import Foundation
 import ImageIO
+import PDFKit
 
 enum ReportPDF {
     private static func filled(_ value: String) -> Bool { !value.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
@@ -202,9 +203,11 @@ enum ReportPDF {
         var pages: [[Draw]] = [[]]
         var y: CGFloat = top
         var photosOnPage = 0
+        var renderFailure: Error?
         func next() { pages.append([]); y = top; photosOnPage = 0 }
         func reserve(_ h: CGFloat) -> CGFloat { if y + h > bottom + 0.001 { next() }; let top = y; y += h; return top }
         func image(_ img: UIImage, _ rect: CGRect) {
+            guard img.size.width > 0, img.size.height > 0, rect.width > 0, rect.height > 0 else { renderFailure = CocoaError(.fileReadCorruptFile); return }
             let scale = min(rect.width / img.size.width, rect.height / img.size.height)
             let size = CGSize(width: img.size.width * scale, height: img.size.height * scale)
             img.draw(in: CGRect(x: rect.midX-size.width/2, y: rect.midY-size.height/2, width: size.width, height: size.height))
@@ -335,7 +338,7 @@ enum ReportPDF {
                     pages[pages.count - 1].append {
                         autoreleasepool {
                             if let img = exportPhoto(path, slot: rect) { image(img, rect) }
-                            else { (missingPhoto as NSString).draw(at: rect.origin, withAttributes: [.font: UIFont.systemFont(ofSize: 10)]) }
+                            else { renderFailure = NSError(domain:"CloudPDF",code:1,userInfo:[NSLocalizedDescriptionKey:missingPhoto]) }
                             if numbered {
                                 let badge = CGRect(x: rect.minX + 4, y: rect.minY + 4, width: 25, height: 18)
                                 UIColor.white.setFill(); UIRectFill(badge)
@@ -357,7 +360,7 @@ enum ReportPDF {
             switch block {
             case let .text(value, _): guard filled(value) else { continue }
             case let .photos(paths, _), let .photoGrid(paths, _, _, _): guard !paths.isEmpty else { continue }
-            case let .image(path): guard filled(path), PhotoFiles.image(path) != nil else { continue }
+            case let .image(path): guard filled(path) else { continue }
             case let .signature(path): guard filled(path) else { continue }
             case let .table(columns, rows): guard !columns.isEmpty && !rows.isEmpty else { continue }
             case let .reportPhotos(photos, _, _): guard !photos.isEmpty else { continue }
@@ -389,7 +392,7 @@ enum ReportPDF {
                 }
                 y += heading ? 9 : 4
             case let .image(path):
-                guard let img = PhotoFiles.image(path) else { continue }
+                guard let img = PhotoFiles.image(path) else { throw CocoaError(.fileReadCorruptFile) }
                 let top = reserve(70)
                 pages[pages.count-1].append { image(img, CGRect(x: 36, y: top, width: 180, height: 62)) }
             case let .signature(path):
@@ -405,7 +408,7 @@ enum ReportPDF {
             case let .reportPhotos(photos, count, _):
                 let grid = CloudPDFOptions.grid(count)
                 drawPhotos(photos.map { photo in
-                    !photo.annotatedPath.isEmpty && FileManager.default.fileExists(atPath: PhotoFiles.directory.appendingPathComponent(photo.annotatedPath).path) ? photo.annotatedPath : photo.filePath
+                    !photo.annotatedPath.isEmpty ? photo.annotatedPath : photo.filePath
                 }, columns:grid.columns,rows:grid.rows,separate:false,numbered:true)
             case let .plan(plan, pins, language):
                 if !pages.last!.isEmpty { next() }
@@ -416,11 +419,13 @@ enum ReportPDF {
                     pages[pages.count-1].append { (line as NSString).draw(at:CGPoint(x:36,y:top),withAttributes:[.font:UIFont.boldSystemFont(ofSize:12)]) }
                 }
                 y += 6
-                let area = CGRect(x:36,y:y,width:width,height:max(100,bottom-y-10))
+                // Move the image to a new page if the complete heading occupies the remaining body.
+                if bottom-y < 110 { next() }
+                let area = CGRect(x:36,y:y,width:width,height:bottom-y-10)
                 let path = plan.displayPath
                 pages[pages.count-1].append {
-                    guard let img = PhotoFiles.image(path) ?? PhotoFiles.image(plan.imagePath) else {
-                        (missingPhoto as NSString).draw(at:area.origin,withAttributes:[.font:UIFont.systemFont(ofSize:11)]); return
+                    guard let img = PhotoFiles.image(path), img.size.width > 0, img.size.height > 0 else {
+                        renderFailure = NSError(domain:"CloudPDF",code:1,userInfo:[NSLocalizedDescriptionKey:missingPhoto]); return
                     }
                     let scale = min(area.width/img.size.width,area.height/img.size.height)
                     let size = CGSize(width:img.size.width*scale,height:img.size.height*scale)
@@ -448,10 +453,12 @@ enum ReportPDF {
                 }
             }
         }
+        guard (1...200).contains(pages.count) else { throw CocoaError(.fileWriteOutOfSpace) }
         let renderer = UIGraphicsPDFRenderer(bounds: page)
         let data = renderer.pdfData { context in
             for (index, draws) in pages.enumerated() {
                 context.beginPage()
+                UIColor.white.setFill(); UIRectFill(page)
                 draws.forEach { $0() }
                 for isBottom in [false,true] {
                     for right in [false,true] {
@@ -477,6 +484,9 @@ enum ReportPDF {
                 if pageNumbers { ("\(index+1)/\(pages.count)" as NSString).draw(at: CGPoint(x: page.width-65, y: page.height - 28), withAttributes: attrs) }
             }
         }
+        if let renderFailure { throw renderFailure }
+        guard !data.isEmpty, data.count <= 100 * 1024 * 1024,
+              let verified = PDFDocument(data:data), verified.pageCount == pages.count else { throw CocoaError(.fileWriteCorruptFile) }
         let directory = preview ? FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true) : try PDFArchive.directory()
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
         return try CloudPDFExchangePolicy.storeSnapshot(data, name: name, directory: directory)
