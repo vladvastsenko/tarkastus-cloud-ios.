@@ -43,6 +43,25 @@ final class CloudReportGroupingTests: XCTestCase {
         XCTAssertEqual(grouping.groups(model.general, fields: CloudReportGrouping.Fields.init).flatMap(\.rows).count, model.general.count)
     }
 
+    func testManuallyEnteredCustomerIsAGroupLabelAndNeverAGuessedDirectoryLink() {
+        let model = archive(), grouping = CloudReportGrouping(model)
+        var first = record("manual-a", "", "")
+        first.clientOrRepresentative = "Example"
+        first.inspectorName = "Do not group by me"
+        var second = record("manual-b", "", "")
+        second.clientOrRepresentative = " example "
+        XCTAssertEqual(grouping.key(.init(first)), grouping.key(.init(second)))
+        XCTAssertEqual(grouping.key(.init(first)).client, .manual("example"))
+        XCTAssertNotEqual(grouping.key(.init(first)), grouping.key(.init(model.general[0])))
+        XCTAssertTrue(grouping.clientLabel(.manual("example"), sample: .init(first), language: "en").hasPrefix("Example"))
+        second.clientOrRepresentative = ""
+        second.inspectorName = "Example"
+        XCTAssertEqual(grouping.key(.init(second)).client, .unassigned)
+        second.customerId = "b"
+        second.siteId = "bb"
+        XCTAssertEqual(grouping.key(.init(second)), grouping.key(.init(model.general[1])))
+    }
+
     func testScopeDependenciesDoNotLeakOtherClientsAndNeverOverwrite() throws {
         var source = archive()
         source.settings.inspectorName = "Draft dependency"

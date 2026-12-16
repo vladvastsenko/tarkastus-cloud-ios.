@@ -20,14 +20,14 @@ enum CloudBackupScope: Codable, Hashable {
 
 struct CloudReportGrouping {
     struct Fields {
-        var customerID, customerName, siteID, siteName, siteAddress: String
+        var customerID, customerName, manuallyEnteredCustomer, siteID, siteName, siteAddress: String
         init(_ report: GeneralInspectionReport) {
-            (customerID, customerName, siteID, siteName, siteAddress) =
-                (report.customerId, report.customerName, report.siteId, report.siteName, report.siteAddress)
+            (customerID, customerName, manuallyEnteredCustomer, siteID, siteName, siteAddress) =
+                (report.customerId, report.customerName, report.clientOrRepresentative, report.siteId, report.siteName, report.siteAddress)
         }
         init(_ report: InspectionReport) {
-            (customerID, customerName, siteID, siteName, siteAddress) =
-                (report.customerId, report.customerName, report.siteId, report.siteName, report.siteAddress)
+            (customerID, customerName, manuallyEnteredCustomer, siteID, siteName, siteAddress) =
+                (report.customerId, report.customerName, report.clientOrRepresentative, report.siteId, report.siteName, report.siteAddress)
         }
     }
     let customers: [CustomerProfile]
@@ -46,7 +46,14 @@ struct CloudReportGrouping {
             let name = normalized(fields.customerName)
             let matches = customers.filter { !name.isEmpty && normalized($0.name) == name }
             if matches.count == 1 { client = .registered(matches[0].id) }
-            else { client = name.isEmpty || !matches.isEmpty ? .unassigned : .manual(name) }
+            else if !matches.isEmpty { client = .unassigned }
+            else {
+                // In this editor the free-text field is explicitly labeled Customer
+                // (Tilaaja). A typed value may group manual records but never links a
+                // directory customer or uses inspector data.
+                let manual = name.isEmpty ? normalized(fields.manuallyEnteredCustomer) : name
+                client = manual.isEmpty ? .unassigned : .manual(manual)
+            }
         }
         if !fields.siteID.isEmpty {
             // An inconsistent explicit site link must not blend into either real object.
@@ -72,7 +79,16 @@ struct CloudReportGrouping {
             guard peers.count > 1 else { return client.name }
             return disambiguated(client.name, id: id, detail: [client.businessId, client.address].filter { !$0.isEmpty }.joined(separator: " · "))
         }
-        if key != .unassigned && !sample.customerName.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { return sample.customerName }
+        let knownName = sample.customerName.trimmingCharacters(in: .whitespacesAndNewlines)
+        if case .manual = key {
+            let name = knownName.isEmpty ? sample.manuallyEnteredCustomer.trimmingCharacters(in: .whitespacesAndNewlines) : knownName
+            if !name.isEmpty {
+                // Distinguish a free-text client from a registered one with the same label.
+                return customers.contains { normalized($0.name) == normalized(name) }
+                    ? name + " · " + CloudGroupWords.text(.noClient, language) : name
+            }
+        }
+        if key != .unassigned && !knownName.isEmpty { return knownName }
         return CloudGroupWords.text(.noClient, language)
     }
     func siteLabel(_ key: CloudReportGroupKey.Site, sample: Fields, language: String) -> String {
