@@ -25,7 +25,7 @@ final class LocalReportStore: ObservableObject {
     init(directory: URL? = nil) {
         self.directory = directory ?? Self.defaultDirectory
         do {
-            try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+            try FileManager.default.createDirectory(at: self.directory, withIntermediateDirectories: true)
             if FileManager.default.fileExists(atPath: file.path) {
                 archive = try JSONDecoder().decode(LocalArchive.self, from: Data(contentsOf: file))
             }
