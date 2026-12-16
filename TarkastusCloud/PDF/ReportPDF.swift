@@ -4,6 +4,14 @@ import ImageIO
 import PDFKit
 
 enum ReportPDF {
+    // Use the same explicit document font for measurement and drawing.
+    // The system font produced an incorrect Unicode mapping for Cyrillic к
+    // in the simulator's extracted PDF text. Arial covers the supported
+    // Latin, Greek and Cyrillic scripts; keep a platform font fallback.
+    private static func pdfFont(_ size: CGFloat, bold: Bool = false) -> UIFont {
+        UIFont(name: bold ? "Arial-BoldMT" : "ArialMT", size: size)
+            ?? (bold ? UIFont.boldSystemFont(ofSize: size) : UIFont.systemFont(ofSize: size))
+    }
     private static func filled(_ value: String) -> Bool { !value.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
     private enum Block {
         case text(String, Bool)
@@ -181,7 +189,7 @@ enum ReportPDF {
         let page = paper.bounds
         let width = page.width - 72
         let columnWidth=(width-12)/2
-        let font=UIFont.systemFont(ofSize:10)
+        let font=pdfFont(10)
         struct BandItem { let placement:CloudPDFPlacement;let text:String;let image:UIImage?;let height:CGFloat }
         let items:[BandItem]=try bands.map { item in
             var image:UIImage?
@@ -237,8 +245,8 @@ enum ReportPDF {
             let cw = width / CGFloat(columns.count)
             let lineHeight: CGFloat = 12
             let inset: CGFloat = 4
-            let normal = UIFont.systemFont(ofSize: 9)
-            let bold = UIFont.boldSystemFont(ofSize: 9)
+            let normal = pdfFont(9)
+            let bold = pdfFont(9, bold: true)
             func prepare(_ cells: [String], header: Bool) -> [[String]] {
                 let font = header ? bold : normal
                 return columns.indices.map { index in
@@ -344,7 +352,7 @@ enum ReportPDF {
                             if numbered {
                                 let badge = CGRect(x: rect.minX + 4, y: rect.minY + 4, width: 25, height: 18)
                                 UIColor.white.setFill(); UIRectFill(badge)
-                                (String(number) as NSString).draw(at: CGPoint(x:badge.minX+3,y:badge.minY+2),withAttributes:[.font:UIFont.boldSystemFont(ofSize:10),.foregroundColor:UIColor.black])
+                                (String(number) as NSString).draw(at: CGPoint(x:badge.minX+3,y:badge.minY+2),withAttributes:[.font:pdfFont(10, bold: true),.foregroundColor:UIColor.black])
                             }
                         }
                     }
@@ -379,7 +387,7 @@ enum ReportPDF {
                 drawTable(columns, rows)
             case let .text(value, heading):
                 guard filled(value) else { continue }
-                let attrs: [NSAttributedString.Key: Any] = [.font: heading ? UIFont.boldSystemFont(ofSize: 15) : UIFont.systemFont(ofSize: 11), .foregroundColor: UIColor.black]
+                let attrs: [NSAttributedString.Key: Any] = [.font: heading ? pdfFont(15, bold: true) : pdfFont(11), .foregroundColor: UIColor.black]
                 let storage = NSTextStorage(string: value, attributes: attrs)
                 let manager = NSLayoutManager()
                 let container = NSTextContainer(size: CGSize(width: width, height: .greatestFiniteMagnitude))
@@ -415,10 +423,10 @@ enum ReportPDF {
             case let .plan(plan, pins, language):
                 if !pages.last!.isEmpty { next() }
                 let heading = CloudMediaWords.plans(language) + " · " + plan.title + " · " + String(plan.page+1)
-                let headingLines = cellLines(heading, width: width, font: UIFont.boldSystemFont(ofSize: 12))
+                let headingLines = cellLines(heading, width: width, font: pdfFont(12, bold: true))
                 for line in headingLines {
                     let top = reserve(16)
-                    pages[pages.count-1].append { (line as NSString).draw(at:CGPoint(x:36,y:top),withAttributes:[.font:UIFont.boldSystemFont(ofSize:12),.foregroundColor:UIColor.black]) }
+                    pages[pages.count-1].append { (line as NSString).draw(at:CGPoint(x:36,y:top),withAttributes:[.font:pdfFont(12, bold: true),.foregroundColor:UIColor.black]) }
                 }
                 y += 6
                 // Move the image to a new page if the complete heading occupies the remaining body.
@@ -435,7 +443,7 @@ enum ReportPDF {
                     img.draw(in:rect)
                     for item in pins where item.pin.valid {
                         let center = CGPoint(x:rect.minX+CGFloat(item.pin.x)*rect.width,y:rect.minY+CGFloat(item.pin.y)*rect.height)
-                        let attrs: [NSAttributedString.Key:Any] = [.font:UIFont.boldSystemFont(ofSize:10),.foregroundColor:UIColor.white]
+                        let attrs: [NSAttributedString.Key:Any] = [.font:pdfFont(10, bold: true),.foregroundColor:UIColor.white]
                         let number = String(item.number) as NSString
                         let textSize = number.size(withAttributes:attrs)
                         let radius = max(9,textSize.width/2+3)
@@ -447,10 +455,10 @@ enum ReportPDF {
                 y = bottom
                 if filled(plan.comment) {
                     next()
-                    let lines = cellLines(CloudMediaWords.comment(language)+": "+plan.comment,width:width,font:UIFont.systemFont(ofSize:11))
+                    let lines = cellLines(CloudMediaWords.comment(language)+": "+plan.comment,width:width,font:pdfFont(11))
                     for line in lines {
                         let top = reserve(15)
-                        pages[pages.count-1].append { (line as NSString).draw(at:CGPoint(x:36,y:top),withAttributes:[.font:UIFont.systemFont(ofSize:11),.foregroundColor:UIColor.black]) }
+                        pages[pages.count-1].append { (line as NSString).draw(at:CGPoint(x:36,y:top),withAttributes:[.font:pdfFont(11),.foregroundColor:UIColor.black]) }
                     }
                 }
             }
@@ -482,7 +490,7 @@ enum ReportPDF {
                         }
                     }
                 }
-                let attrs: [NSAttributedString.Key: Any] = [.font: UIFont.systemFont(ofSize: 9),.foregroundColor:UIColor.black]
+                let attrs: [NSAttributedString.Key: Any] = [.font: pdfFont(9),.foregroundColor:UIColor.black]
                 if index == pages.count-1 && filled(footer) { (footer as NSString).draw(in: CGRect(x: 36, y: page.height - 64, width: width, height: 30), withAttributes: attrs) }
                 if pageNumbers { ("\(index+1)/\(pages.count)" as NSString).draw(at: CGPoint(x: page.width-65, y: page.height - 28), withAttributes: attrs) }
             }
