@@ -1,77 +1,108 @@
 import Foundation
+import PDFKit
 
+// Android's current shared PDF layout. PDFs are immutable snapshots:
+// a conflicting file is never overwritten or deleted by synchronization.
 enum PDFSync {
+    static let remoteFolder = "TarkastusCloud_PDF"
+
     static func sync(client: DriveClient, company: String, account: String) async throws -> String {
-        let key = "pdfBaseline." + SyncPolicy.hash(Data((account + "|" + company).utf8))
-        var baseline = UserDefaults.standard.dictionary(forKey: key) as? [String: String] ?? [:]
-        let remote = try await client.ensureFolder(name: "PDF", parent: company)
-        let sync = try await client.ensureFolder(name: "Tarkastus_Sync", parent: company)
-        let conflicts = try await client.ensureFolder(name: "Conflicts", parent: sync)
+        guard !company.isEmpty, company != "root", !account.isEmpty else { throw DriveError.invalidName }
+        let remote = try await client.ensureFolder(name: remoteFolder, parent: company)
         let root = try PDFArchive.directory()
-        var uploaded = 0, downloaded = 0, preserved = 0
-        func walk(_ root: URL, _ remote: String, _ prefix: String, _ depth: Int) async throws {
-        guard depth <= 32 else { throw DriveError.invalidResponse }
-        let items = try await client.children(of: remote)
-        let entries = try FileManager.default.contentsOfDirectory(at: root, includingPropertiesForKeys: [.isDirectoryKey, .isRegularFileKey, .isSymbolicLinkKey], options: [.skipsHiddenFiles])
-        let local = entries.filter { (try? $0.resourceValues(forKeys: [.isRegularFileKey, .isSymbolicLinkKey])).map { $0.isRegularFile == true && $0.isSymbolicLink != true } == true && $0.pathExtension.lowercased() == "pdf" }
-        let localFolders = entries.filter { (try? $0.resourceValues(forKeys: [.isDirectoryKey, .isSymbolicLinkKey])).map { $0.isDirectory == true && $0.isSymbolicLink != true } == true }
-        let folderNames = Set(localFolders.map(\.lastPathComponent)).union(items.filter { $0.mimeType == "application/vnd.google-apps.folder" }.map(\.name))
-        for name in folderNames.sorted() {
-            guard !name.isEmpty, !name.contains("/"), !name.contains("\\"), name != ".", name != "..", !name.hasPrefix(".") else { continue }
-            let child = root.appendingPathComponent(name, isDirectory: true)
-            if FileManager.default.fileExists(atPath: child.path) && !localFolders.contains(child) { throw DriveError.ambiguousName }
-            let id = try await client.ensureFolder(name: name, parent: remote)
-            try FileManager.default.createDirectory(at: child, withIntermediateDirectories: true)
-            try await walk(child, id, prefix + name + "/", depth + 1)
+        var uploaded = 0, downloaded = 0, conflicts = 0
+        let fm = FileManager.default
+        let folderType = "application/vnd.google-apps.folder"
+        func usablePDF(_ data:Data)->Bool {
+            CloudPDFExchangePolicy.validPDF(data) && data.count<=100*1024*1024 &&
+            { guard let pdf=PDFDocument(data:data),!pdf.isLocked else{return false};return pdf.pageCount>0 }()
         }
-        let names = Set(local.map(\.lastPathComponent)).union(items.filter { $0.mimeType == "application/pdf" }.map(\.name))
-        for name in names.sorted() {
-            guard !name.contains("/"), !name.contains("\\"), name != ".", name != "..", name.lowercased().hasSuffix(".pdf") else { continue }
-            let matches = items.filter { $0.name == name }
-            guard matches.count <= 1 else { throw DriveError.ambiguousName }
-            let url = root.appendingPathComponent(name)
-            let localData = local.contains(url) ? try Data(contentsOf: url) : nil
-            if let item = matches.first {
-                guard item.mimeType == "application/pdf" else { throw DriveError.ambiguousName }
-                let remoteData = try await client.download(id: item.id)
-                guard remoteData.starts(with: Data("%PDF-".utf8)) else { throw DriveError.invalidResponse }
-                if let localData {
-                    let lh = SyncPolicy.hash(localData), rh = SyncPolicy.hash(remoteData)
-                    switch SyncPolicy.decide(local: lh, remote: rh, baseline: baseline[prefix + name]) {
-                    case .unchanged:
-                        baseline[prefix + name] = lh
-                        UserDefaults.standard.set(baseline, forKey: key)
-                        continue
-                    case .upload:
-                        let latest = try await client.download(id: item.id)
-                        guard SyncPolicy.hash(latest) == rh else { throw DriveError.invalidResponse }
-                        _ = try await client.upload(name: name, parent: remote, data: localData, mimeType: "application/pdf", existingID: item.id)
-                        baseline[prefix + name] = lh
-                        UserDefaults.standard.set(baseline, forKey: key)
-                        uploaded += 1
-                        continue
-                    case .download: break
-                    case .preserveLocalThenDownload:
-                    let conflictName = UUID().uuidString + "_" + name
-                    _ = try await client.upload(name: conflictName, parent: conflicts, data: localData, mimeType: "application/pdf")
-                    preserved += 1
-                    }
+        func readPDF(_ url:URL)throws->Data {
+            let info=try url.resourceValues(forKeys:[.isRegularFileKey,.isSymbolicLinkKey,.fileSizeKey])
+            guard info.isRegularFile==true,info.isSymbolicLink != true,let size=info.fileSize,size>0,size<=100*1024*1024 else {throw CocoaError(.fileReadTooLarge)}
+            let data=try Data(contentsOf:url,options:.mappedIfSafe)
+            guard data.count==size else {throw DriveError.invalidResponse}
+            return data
+        }
+
+        func walk(_ localRoot: URL, _ remoteID: String, _ depth: Int) async throws {
+            guard depth <= 32 else { throw DriveError.invalidResponse }
+            let items = try await client.children(of: remoteID)
+            let entries = try fm.contentsOfDirectory(at: localRoot,
+                includingPropertiesForKeys: [.isDirectoryKey, .isRegularFileKey, .isSymbolicLinkKey],
+                options: [.skipsHiddenFiles])
+            var files: [String: URL] = [:]
+            var folders: [String: URL] = [:]
+            for entry in entries {
+                let name = entry.lastPathComponent
+                guard CloudPDFExchangePolicy.validName(name) else { continue }
+                let values = try entry.resourceValues(forKeys: [.isDirectoryKey, .isRegularFileKey, .isSymbolicLinkKey])
+                guard values.isSymbolicLink != true else { continue }
+                if values.isDirectory == true { folders[name] = entry }
+                else if values.isRegularFile == true && CloudPDFExchangePolicy.isPDF(name) { files[name] = entry }
+            }
+
+            let remoteFolders = items.filter { $0.mimeType == folderType && CloudPDFExchangePolicy.validName($0.name) }
+            let folderNames = Set(folders.keys).union(remoteFolders.map(\.name))
+            for name in folderNames.sorted() {
+                let matches = items.filter { $0.name == name }
+                guard matches.count <= 1, matches.allSatisfy({ $0.mimeType == folderType }) else { throw DriveError.ambiguousName }
+                let child = localRoot.appendingPathComponent(name, isDirectory: true)
+                if folders[name] == nil {
+                    guard !fm.fileExists(atPath: child.path) else { throw DriveError.ambiguousName }
+                    try fm.createDirectory(at: child, withIntermediateDirectories: false)
                 }
-                try remoteData.write(to: url, options: .atomic)
-                baseline[prefix + name] = SyncPolicy.hash(remoteData)
-                UserDefaults.standard.set(baseline, forKey: key)
-                downloaded += 1
-            } else if let localData {
-                let current = try await client.children(of: remote)
-                guard !current.contains(where: { $0.name == name }) else { throw DriveError.ambiguousName }
-                _ = try await client.upload(name: name, parent: remote, data: localData, mimeType: "application/pdf")
-                baseline[prefix + name] = SyncPolicy.hash(localData)
-                UserDefaults.standard.set(baseline, forKey: key)
-                uploaded += 1
+                let id: String
+                if let existing = matches.first { id = existing.id }
+                else { id = try await client.ensureFolder(name: name, parent: remoteID) }
+                try await walk(child, id, depth + 1)
+            }
+
+            let remotePDFs = items.filter { $0.mimeType == "application/pdf" && CloudPDFExchangePolicy.isPDF($0.name) }
+            let names = Set(files.keys).union(remotePDFs.map(\.name))
+            for name in names.sorted() {
+                let matches = items.filter { $0.name == name }
+                guard matches.count <= 1, matches.allSatisfy({ $0.mimeType == "application/pdf" }) else { throw DriveError.ambiguousName }
+                let url = localRoot.appendingPathComponent(name)
+                let localData = try files[name].map { try readPDF($0) }
+                if let localData, !usablePDF(localData) { throw DriveError.invalidResponse }
+                let remoteData: Data?
+                if let item = matches.first {
+                    let bytes = try await client.download(id: item.id)
+                    guard usablePDF(bytes) else { throw DriveError.invalidResponse }
+                    remoteData = bytes
+                } else { remoteData = nil }
+
+                switch CloudPDFExchangePolicy.decide(local: localData.map(SyncPolicy.hash), remote: remoteData.map(SyncPolicy.hash)) {
+                case .unchanged: break
+                case .conflict:
+                    // Keep both originals where they are. No last-writer-wins and no remote deletion.
+                    // The UI can offer explicit conflict resolution in a subsequent step.
+                    conflicts += 1
+                case .upload:
+                    guard let localData else { throw DriveError.invalidResponse }
+                    let current = try await client.children(of: remoteID)
+                    guard !current.contains(where: { $0.name == name }) else { throw DriveError.ambiguousName }
+                    let pending = "tarkastus-pending-" + UUID().uuidString.lowercased() + ".pdf"
+                    let id = try await client.upload(name: pending, parent: remoteID, data: localData, mimeType: "application/pdf")
+                    let verified = try await client.download(id: id)
+                    guard SyncPolicy.hash(verified) == SyncPolicy.hash(localData) else { throw DriveError.invalidResponse }
+                    try await client.publishStagedPDF(id: id, parent: remoteID, pendingName: pending, finalName: name)
+                    uploaded += 1
+                case .download:
+                    guard let remoteData, !fm.fileExists(atPath: url.path) else { throw DriveError.ambiguousName }
+                    // Stage outside the archive so an interrupted download is never published.
+                    let stage = fm.temporaryDirectory.appendingPathComponent(UUID().uuidString + ".pdf")
+                    defer { try? fm.removeItem(at: stage) }
+                    try remoteData.write(to: stage, options: .atomic)
+                    guard SyncPolicy.hash(try Data(contentsOf: stage)) == SyncPolicy.hash(remoteData) else { throw DriveError.invalidResponse }
+                    // moveItem refuses an existing destination, including a concurrent local export.
+                    try fm.moveItem(at: stage, to: url)
+                    downloaded += 1
+                }
             }
         }
-        }
-        try await walk(root, remote, "", 0)
-        return String(format: AppMessage.text("Uploaded: %d, downloaded: %d, conflicts preserved: %d"), uploaded, downloaded, preserved)
+        try await walk(root, remote, 0)
+        return String(format: AppMessage.text("Uploaded: %d, downloaded: %d, conflicts preserved: %d"), uploaded, downloaded, conflicts)
     }
 }

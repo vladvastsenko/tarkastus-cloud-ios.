@@ -1,50 +1,56 @@
 import SwiftUI
 import UIKit
 import PhotosUI
-import FirebaseAuth
 import UniformTypeIdentifiers
 
 struct SettingsView: View {
     @EnvironmentObject private var store: LocalReportStore
+    @EnvironmentObject private var premium: CloudPremium
+    @EnvironmentObject private var network: CloudNetwork
+    @EnvironmentObject private var ads: CloudAds
     @Environment(\.dismiss) private var dismiss
     @State var settings: AppSettings
-    @AppStorage("biometricLock") private var biometricLock = false
-    @EnvironmentObject private var account: AccountSession
-    @State private var confirmDelete = false
-    @State private var password = ""
-    @State private var accountBusy = false
+    @AppStorage("appLanguage") private var appLanguage = "en"
     @State private var importingBackup = false
     @State private var confirmRestore = false
     @State private var pendingBackup: PrivateBackup?
     @State private var backupURL: URL?
     @State private var backupError = ""
+    private var backupAllowed: Bool { premium.canUseLocalBackups && store.isAvailable }
     var body: some View {
         Form {
+            NavigationLink { CloudPremiumView() } label: {
+                Label(premium.hasPremium ? "Premium" : "Free", systemImage: premium.hasPremium ? "crown.fill" : "crown")
+                    .foregroundStyle(premium.hasPremium ? Color.orange : Color.secondary)
+            }
+            if CloudAds.allowed(premium, network) && ads.privacyRequired {
+                Button(CloudAdsPrivacyWords.label(appLanguage)) {
+                    Task { await ads.privacyOptions(premium: premium, network: network) }
+                }
+            }
+            NavigationLink { CloudUserGuide(language: appLanguage) } label: { Label(CloudUserGuide.title(appLanguage), systemImage: "book") }
             Section("Language") {
                 LanguageSettingsPicker()
                 PDFLanguagePicker()
             }
             Section("Security") {
-                Toggle("Device authentication", isOn: $biometricLock)
+                CloudBiometricSetting()
                 Text("Protect access with Face ID or Touch ID.").font(.caption)
             }
             NavigationLink("General settings") { GeneralSettingsView(settings: store.archive.settings) }
+            NavigationLink { CloudPDFSettingsView(language: appLanguage) } label: { Text(CloudPDFWords.settings(appLanguage)) }
             NavigationLink("Backup and synchronization") {
                 Form {
-            if account.user != nil {
-                NavigationLink("Google Drive") { DriveConnectionView() }
-            } else {
-                Button("Google Drive — sign in or register") {
-                    NotificationCenter.default.post(name: Notification.Name("RequestAccountLogin"), object: nil)
-                }
-            }
+            NavigationLink("Google Drive") { CloudDriveView() }
             Section("Private backup") {
+                if !premium.canUseLocalBackups { NavigationLink { CloudPremiumView() } label: { Text(verbatim: "Premium") } }
                 Button("Create backup") {
+                    guard backupAllowed else { return }
                     do { backupURL = try PrivateBackup.create(store: store); backupError = "" }
                     catch { backupError = AppMessage.error(error, fallback: "Local file operation failed.") }
-                }
-                Button("Restore backup") { importingBackup = true }
-                if let backupURL { ShareLink(item: backupURL) { Text("Export backup") } }
+                }.disabled(!backupAllowed)
+                Button("Restore backup") { if backupAllowed { importingBackup = true } }.disabled(!backupAllowed)
+                if let backupURL, backupAllowed { ShareLink(item: backupURL) { Text("Export backup") } }
                 Text("Contains personal settings and reports. Do not save in the shared company folder.").font(.caption)
                 if !backupError.isEmpty { Text(backupError) }
             }
@@ -52,41 +58,15 @@ struct SettingsView: View {
                 }.navigationTitle("Backup and synchronization")
             }
             Button("Back") { dismiss() }
-            if account.configured && account.user == nil {
-                Button("Sign in or register") { NotificationCenter.default.post(name: Notification.Name("RequestAccountLogin"), object: nil) }
-            }
-            if account.configured && account.user != nil {
-                Section("Account") {
-                    Text(account.user?.email ?? "")
-                    if account.user?.isEmailVerified == false {
-                        Text("Email verification is recommended but optional.").font(.caption)
-                        Button("Resend verification email") {
-                            Task { @MainActor in
-                                do { try await account.resend() }
-                                catch { store.errorMessage = AppMessage.error(error, fallback: "Authentication failed. Check your credentials and try again.") }
-                            }
-                        }
-                        Button("Check verification") {
-                            Task { @MainActor in
-                                do { try await account.refresh() }
-                                catch { store.errorMessage = AppMessage.error(error, fallback: "Authentication failed. Check your credentials and try again.") }
-                            }
-                        }
-                    }
-                    Button("Sign out") {
-                        do { try account.signOut() }
-                        catch { store.errorMessage = AppMessage.error(error, fallback: "Authentication failed. Check your credentials and try again.") }
-                    }
-                    Button("Delete account", role: .destructive) { confirmDelete = true }
-                }.disabled(accountBusy)
-            }
         }
         .fileImporter(isPresented: $importingBackup, allowedContentTypes: [.json]) { result in
+            guard backupAllowed else { pendingBackup = nil; return }
             do { pendingBackup = try PrivateBackup.read(result.get()); confirmRestore = true }
             catch { backupError = AppMessage.error(error, fallback: "Local file operation failed.") }
         }
         .confirmationDialog("Replace local archive?", isPresented: $confirmRestore, titleVisibility: .visible) {
             Button("Restore", role: .destructive) {
+                guard backupAllowed else { pendingBackup = nil; return }
                 do {
                     if let pendingBackup {
                         backupURL = try pendingBackup.restore(store: store)
@@ -98,25 +78,11 @@ struct SettingsView: View {
             }
             Button("Cancel", role: .cancel) { pendingBackup = nil }
         } message: { Text("A recovery copy of your current archive will be saved first.") }
-        .navigationTitle("Settings and synchronization")
-        .alert("Permanently delete account?", isPresented: $confirmDelete) {
-            if account.user?.providerData.contains(where: { $0.providerID == "google.com" }) != true {
-                SecureField("Password", text: $password)
-            }
-            Button("Cancel", role: .cancel) { password = "" }
-            Button("Delete account", role: .destructive) {
-                let credential = password
-                password = ""
-                accountBusy = true
-                Task { @MainActor in
-                    defer { accountBusy = false }
-                    do { try await account.deleteAccount(password: credential) }
-                    catch { store.errorMessage = AppMessage.error(error, fallback: "Authentication failed. Check your credentials and try again.") }
-                }
-            }
-        } message: {
-            Text("This deletes your login account. Local reports and shared Drive files are not deleted by this action.")
+        .onChange(of: premium.canUseLocalBackups) { allowed in
+            if !allowed { pendingBackup = nil; confirmRestore = false; importingBackup = false }
         }
+        .navigationTitle("Settings and synchronization")
+
     }
 }
 
@@ -179,7 +145,7 @@ struct GeneralSettingsView: View {
         .navigationTitle("General settings")
         .sheet(isPresented: $drawingSignature) {
             SignatureDrawingView { data in
-                do { settings.signatureImagePath = try PhotoFiles.save(data) }
+                do { settings.signatureImagePath = try PhotoFiles.saveSignature(data) }
                 catch { store.errorMessage = AppMessage.error(error, fallback: "Local file operation failed.") }
             }
         }
@@ -191,7 +157,7 @@ struct GeneralSettingsView: View {
         }
         .onChange(of: signature) { item in
             Task { @MainActor in
-                do { if let data = try await item?.loadTransferable(type: Data.self) { settings.signatureImagePath = try PhotoFiles.save(data) } }
+                do { if let data = try await item?.loadTransferable(type: Data.self) { settings.signatureImagePath = try PhotoFiles.saveSignature(data) } }
                 catch { store.errorMessage = AppMessage.error(error, fallback: "Local file operation failed.") }
             }
         }

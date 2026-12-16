@@ -14,6 +14,7 @@ final class LocalReportStore: ObservableObject {
     @Published private(set) var archive = LocalArchive()
     @Published var errorMessage: String?
     private var loaded = false
+    var isAvailable: Bool { loaded }
     private let directory = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0].appendingPathComponent("TarkastusCloud", isDirectory: true)
     private var file: URL { directory.appendingPathComponent("archive.json") }
 

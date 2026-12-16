@@ -4,22 +4,43 @@ import GoogleSignIn
 @main
 struct TarkastusCloudApp: App {
     @StateObject private var store = LocalReportStore()
+    @StateObject private var premium = CloudPremium()
+    @StateObject private var network = CloudNetwork()
+    @StateObject private var ads = CloudAds()
+    @Environment(\.scenePhase) private var scenePhase
+    @AppStorage("appLanguage") private var appLanguage = "en"
+    @State private var archiveQuery = ""
+    @State private var removingReport: GeneralInspectionReport?
+    @State private var confirmReportRemoval = false
     var body: some Scene {
         WindowGroup {
-            LanguageGate {
-            AccountGate {
+            LanguageGate(personalName: store.archive.settings.inspectorName) {
             BiometricGate {
+            CloudNetworkGate {
             NavigationStack {
                 ScrollView {
                     VStack(alignment: .leading, spacing: 24) {
                         Text("Choose the type of report to create.").font(.title3)
-                        NavigationLink { ReportDraftView(report: InspectionReport()) } label: {
-                            Text("Valvontapöytäkirja").frame(maxWidth: .infinity).padding(.vertical, 10)
-                        }.buttonStyle(.borderedProminent)
-                        NavigationLink { GeneralDraftView(report: GeneralInspectionReport()) } label: {
-                            Text("Tarkastuspöytäkirja").frame(maxWidth: .infinity).padding(.vertical, 10)
-                        }.buttonStyle(.borderedProminent)
+                        ForEach(UniversalReportType.allCases) { type in
+                            NavigationLink {
+                                GeneralDraftView(report: GeneralInspectionReport(reportType: type.rawValue))
+                            } label: {
+                                Text(type.title(language: appLanguage))
+                                    .frame(maxWidth: .infinity).padding(.vertical, 10)
+                            }.buttonStyle(.borderedProminent)
+                            .accessibilityIdentifier("new-report-" + type.rawValue)
+                        }
                     }.padding(24).padding(.top, 32)
+                }
+                .safeAreaInset(edge: .bottom) {
+                    if CloudAds.allowed(premium, network) && ads.ready {
+                        CloudTestBanner().frame(width: 320, height: 50)
+                            .frame(maxWidth: .infinity)
+                    }
+                }
+                .task(id: CloudAds.allowed(premium, network)) {
+                    await ads.prepare(premium: premium, network: network)
+                    await ads.showPending(premium: premium, network: network)
                 }
                 .toolbar {
                     ToolbarItem(placement: .navigationBarLeading) {
@@ -27,33 +48,76 @@ struct TarkastusCloudApp: App {
                             List {
                     NavigationLink("PDF") { PDFArchiveView() }
                     Section("Mallit") {
-                        ForEach(store.archive.waterproofing.filter { !$0.templateName.isEmpty }, id: \.id) { template in
-                            NavigationLink(template.templateName) {
-                                ReportDraftView(report: newDraft(template))
-                            }
-                        }
-                        ForEach(store.archive.general.filter { !$0.templateName.isEmpty }, id: \.id) { template in
+                        CloudTemplateTransferView(language: appLanguage)
+                        ForEach(store.archive.general.filter { !$0.templateName.isEmpty && matches($0) }, id: \.id) { template in
                             NavigationLink(template.templateName) {
                                 GeneralDraftView(report: newDraft(template))
                             }
+                            .swipeActions(edge: .trailing, allowsFullSwipe: false) {
+                                Button(role: .destructive) { removingReport = template; confirmReportRemoval = true } label: {
+                                    Label(UniversalEditorLabel.remove.text(appLanguage), systemImage: "trash")
+                                }
+                            }
                         }
                     }
+                    NavigationLink { CloudCollectionView(language: appLanguage) } label: {
+                        Label(CloudCollectionWords.title(appLanguage), systemImage: "doc.on.doc")
+                    }
                     Section("Tallennetut") {
-                        ForEach(store.archive.waterproofing.filter { $0.templateName.isEmpty }, id: \.id) { report in
-                            NavigationLink(report.siteAddress.isEmpty ? report.createdAt : report.siteAddress) { ReportDraftView(report: report) }
-                        }
-                        ForEach(store.archive.general.filter { $0.templateName.isEmpty }, id: \.id) { report in
-                            NavigationLink(report.siteAddress.isEmpty ? report.createdAt : report.siteAddress) { GeneralDraftView(report: report) }
+                        ForEach(store.archive.general.filter { $0.templateName.isEmpty && matches($0) }, id: \.id) { report in
+                            NavigationLink {
+                                GeneralDraftView(report: report)
+                            } label: {
+                                VStack(alignment: .leading) {
+                                    Text(report.title(language: appLanguage))
+                                    Text(report.siteAddress.isEmpty ? report.createdAt : report.siteAddress).font(.caption)
+                                }
+                            }
+                            .swipeActions(edge: .trailing, allowsFullSwipe: false) {
+                                Button(role: .destructive) { removingReport = report; confirmReportRemoval = true } label: {
+                                    Label(UniversalEditorLabel.remove.text(appLanguage), systemImage: "trash")
+                                }
+                            }
                         }
                     }
 
                             }.navigationTitle("Archive")
+                                .searchable(text: $archiveQuery, prompt: Text(CloudReportSearch.title(appLanguage)))
+                                .confirmationDialog(UniversalEditorLabel.remove.text(appLanguage) + "?", isPresented: $confirmReportRemoval, titleVisibility: .visible) {
+                                    Button(UniversalEditorLabel.remove.text(appLanguage), role: .destructive) {
+                                        if let report = removingReport, premium.hasPremium || network.status == .online {
+                                            var next = store.archive
+                                            next.general.removeAll { $0.id == report.id }
+                                            _ = store.commit(next)
+                                        }
+                                        removingReport = nil
+                                    }
+                                    Button("Cancel", role: .cancel) { removingReport = nil }
+                                } message: { Text(removingReport?.templateName.isEmpty == false ? removingReport?.templateName ?? "" : removingReport?.title(language: appLanguage) ?? "") }
+                                .onDisappear { archiveQuery = "" }
                         } label: { Image(systemName: "folder") }
+                        .accessibilityIdentifier("home-archive")
                     }
                 }
-                .navigationTitle("Tarkastus")
-                .tint(Color(red: 0.384, green: 0.294, blue: 0.620))
-                .toolbar { NavigationLink(destination: SettingsView(settings: store.archive.settings)) { Image(systemName: "gearshape") } }
+                .navigationTitle("")
+                .navigationBarTitleDisplayMode(.inline)
+                .toolbar {
+                    ToolbarItem(placement: .principal) {
+                        Image("CloudHeaderIcon").resizable().scaledToFit().frame(width: 34, height: 34)
+                            .accessibilityLabel(Text("Tarkastus Cloud"))
+                    }
+                }
+                .tint(CloudBrand.accent)
+                .toolbar {
+                    ToolbarItemGroup(placement: .navigationBarTrailing) {
+                        NavigationLink { CloudPremiumView() } label: {
+                            Image(systemName: premium.hasPremium ? "crown.fill" : "crown")
+                                .foregroundStyle(premium.hasPremium ? Color.orange : Color.secondary)
+                                .accessibilityLabel(Text(verbatim: premium.hasPremium ? "Premium" : "Free"))
+                        }
+                        NavigationLink(destination: SettingsView(settings: store.archive.settings)) { Image(systemName: "gearshape") }
+                    }
+                }
                 .environmentObject(store)
                 .alert("Error", isPresented: Binding(get: { store.errorMessage != nil }, set: { if !$0 { store.errorMessage = nil } })) {
                     Button("OK") { store.errorMessage = nil }
@@ -62,8 +126,27 @@ struct TarkastusCloudApp: App {
             }
             }
             }
-            .onOpenURL { url in _ = GIDSignIn.sharedInstance.handle(url) }
+            .environmentObject(ads)
+            .environmentObject(network)
+            .environmentObject(premium)
+            .task { await premium.start() }
+            .onChange(of: scenePhase) { phase in
+                if phase == .active { Task { await premium.refresh() } }
+            }
+            .onOpenURL { url in
+#if DEBUG
+                _ = GIDSignIn.sharedInstance.handle(url)
+#endif
+            }
         }
+    }
+    private func matches(_ report: GeneralInspectionReport) -> Bool {
+        CloudReportSearch.matches(archiveQuery, fields: [
+            report.customerName, report.siteName, report.siteAddress, report.customerAddress,
+            report.documentTitle ?? "", report.templateName, report.inspectorName,
+            report.clientOrRepresentative, report.folderPath, report.title(language: appLanguage),
+            report.kind.title(language: appLanguage)
+        ] + CloudReportSearch.dateFields(report.createdAt) + CloudReportSearch.dateFields(report.inspectionDate))
     }
 }
 
@@ -254,16 +337,55 @@ struct ReportDraftView: View {
 }
 
 struct GeneralDraftView: View {
+    @EnvironmentObject private var ads: CloudAds
+    @EnvironmentObject private var premium: CloudPremium
+    @EnvironmentObject private var network: CloudNetwork
     @EnvironmentObject private var store: LocalReportStore
+    @AppStorage("appLanguage") private var appLanguage = "en"
     @State private var exported: URL?
+    @State private var exportedReport: GeneralInspectionReport?
+    @State private var previewItem: CloudPDFPreviewItem?
     @State private var templateName = ""
     @State var report: GeneralInspectionReport
+    @State private var lastPersistedDraft: GeneralInspectionReport?
+    @State private var editorInitialized = false
+    @State private var pendingRemoval: (() -> Void)?
+    @State private var confirmRemoval = false
     var body: some View {
         Form {
             Picker("PDF language", selection: $report.pdfLanguage) {
                 Text("Default").tag("")
                 ForEach(AppLanguage.allCases) { item in Text(item.name).tag(item.rawValue) }
             }
+            Picker(CloudPDFWords.paper(appLanguage), selection: Binding(
+                get: { report.resolvedPaper.rawValue }, set: { report.pdfPaper = $0 }
+            )) {
+                ForEach(CloudPDFPaper.allCases) { Text($0.rawValue).tag($0.rawValue) }
+            }
+            Picker(CloudPDFWords.count(appLanguage), selection: Binding(
+                get: { report.resolvedPhotoCount }, set: { report.pdfPhotosPerPage = $0 }
+            )) {
+                ForEach(CloudPDFOptions.photoCounts, id: \.self) { Text(String($0)).tag($0) }
+            }
+            TextField(UniversalEditorLabel.title.text(appLanguage), text: Binding(
+                get: { report.documentTitle ?? "" },
+                set: { report.documentTitle = $0 }
+            )).accessibilityIdentifier("report-title-field")
+            if report.kind == .freeform || report.kind == .custom {
+                Toggle(UniversalEditorLabel.settings.text(appLanguage), isOn: Binding(
+                    get: { report.includesSharedSettings },
+                    set: { report.useSharedSettings = $0; report.settingsSnapshotCreated = false }
+                ))
+            }
+            if report.includesSharedSettings {
+            NavigationLink {
+                Form {
+                    CloudLayoutFields(language:appLanguage,layout:Binding(
+                        get:{report.pdfLayout ?? (report.settingsSnapshotCreated ? nil : store.archive.settings.pdfLayout) ?? CloudPDFLayout()},
+                        set:{report.pdfLayout=$0}
+                    ))
+                }.navigationTitle(CloudPlacementWords.text(0,appLanguage))
+            } label: { Text(CloudPlacementWords.text(0,appLanguage)) }
             Section("Asiakas ja kohde") {
                 Picker("Asiakas", selection: $report.customerId) {
                     Text("—").tag("")
@@ -300,23 +422,77 @@ struct GeneralDraftView: View {
             TextField("Kohde", text: $report.siteAddress)
             TextField("Tilaaja", text: $report.clientOrRepresentative)
             TextField("Kohteen nimi", text: $report.siteName)
-            TextField("Tarkastuksen tarkoitus", text: $report.purposeAndScope, axis: .vertical)
-            TextField("Yleiset havainnot", text: $report.generalObservations, axis: .vertical)
+            }
+            if report.kind != .freeform && report.kind != .custom {
+                TextField("Tarkastuksen tarkoitus", text: $report.purposeAndScope, axis: .vertical)
+                TextField("Yleiset havainnot", text: $report.generalObservations, axis: .vertical)
+            }
+            if report.kind == .custom {
+                CloudCustomSectionsEditor(sections: Binding(
+                    get: { report.customSections ?? [] },
+                    set: { report.customSections = $0 }
+                ), language: appLanguage)
+            }
+            if report.kind != .custom || !report.customFields.isEmpty {
+            Section(UniversalEditorLabel.fields.text(appLanguage)) {
+                TextField(UniversalEditorLabel.fieldHeading.text(appLanguage), text: Binding(
+                    get: { report.customFieldsTitle == "OMAT LISÄKENTÄT" ? "" : report.customFieldsTitle },
+                    set: { report.customFieldsTitle = $0 }
+                ))
+                ForEach($report.customFields, id: \.id) { $field in
+                    VStack(alignment: .leading) {
+                        TextField(UniversalEditorLabel.fieldName.text(appLanguage), text: $field.label)
+                        TextField(UniversalEditorLabel.fieldValue.text(appLanguage), text: $field.value, axis: .vertical)
+                        Button(UniversalEditorLabel.remove.text(appLanguage), role: .destructive) {
+                            let id = field.id
+                            pendingRemoval = { report.customFields.removeAll { $0.id == id } }
+                            confirmRemoval = true
+                        }
+                    }
+                }
+                Button(UniversalEditorLabel.addField.text(appLanguage)) { report.customFields.append(CustomReportField()) }
+            }
+            }
+            CloudPlanEditor(pages: Binding(
+                get: { report.planPages ?? [] },
+                set: { report.planPages = $0 }
+            ), pins: report.numberedPins, language: appLanguage) { id in
+                for index in report.observations.indices where report.observations[index].planPin?.pageID == id {
+                    report.observations[index].planPin = nil
+                }
+            }
+            if report.kind != .custom || !report.observations.isEmpty {
             ForEach($report.observations, id: \.id) { $observation in
                 Section("Kirjaus") {
                     TextField("Tila / sijainti", text: $observation.location)
                     TextField("Kuvaus / tilanne", text: $observation.description, axis: .vertical)
                     TextField("Toimenpiteet / lisätiedot", text: $observation.recommendedAction, axis: .vertical)
-                    PhotoAttachmentView(paths: Binding(get: { observation.photos.map(\.filePath) }, set: { paths in
-                        observation.photos = paths.map { path in observation.photos.first(where: { $0.filePath == path }) ?? GeneralReportPhoto(filePath: path) }
-                    }))
+                    CloudPlanPinEditor(pages: report.planPages ?? [], pins: report.numberedPins,
+                        number: (report.observations.firstIndex(where: { $0.id == observation.id }) ?? 0) + 1,
+                        language: appLanguage, pin: $observation.planPin)
+                    CloudReportPhotosView(photos: $observation.photos, language: appLanguage)
+                    Button(UniversalEditorLabel.remove.text(appLanguage), role: .destructive) {
+                        let id = observation.id
+                        pendingRemoval = { report.observations.removeAll { $0.id == id } }
+                        confirmRemoval = true
+                    }
                 }
             }
             Button("Lisää kohde") { report.observations.append(InspectionObservation()) }
-            TextField("Yhteenveto", text: $report.summary, axis: .vertical)
+            }
+            if report.kind != .freeform && report.kind != .custom {
+                TextField("Yhteenveto", text: $report.summary, axis: .vertical)
+            }
             TextField("Tarkastuspäivä", text: $report.inspectionDate)
         }
-        .navigationTitle("Tarkastuspöytäkirja")
+        .confirmationDialog(UniversalEditorLabel.remove.text(appLanguage) + "?", isPresented: $confirmRemoval, titleVisibility: .visible) {
+            Button(UniversalEditorLabel.remove.text(appLanguage), role: .destructive) {
+                pendingRemoval?()
+                pendingRemoval = nil
+            }
+            Button("Cancel", role: .cancel) { pendingRemoval = nil }
+        }
+        .navigationTitle(report.title(language: appLanguage))
         .toolbar { Button("Tallenna") { applySettings(); _ = store.save(report) } }
         .safeAreaInset(edge: .top) {
             HStack {
@@ -326,29 +502,88 @@ struct GeneralDraftView: View {
                     var template = report
                     template.id = UUID().uuidString.lowercased()
                     template.templateName = templateName.trimmingCharacters(in: .whitespacesAndNewlines)
+                    template.planPages = []
+                    template.observations = template.observations.map { observation in
+                        var clean = observation
+                        clean.planPin = nil
+                        clean.photos = []
+                        return clean
+                    }
+                    if template.kind == .custom {
+                        template.customSections = template.customSections?.map { section in
+                            var clean = section
+                            clean.fields = section.fields.map { field in
+                                var copy = field
+                                copy.attachments = []
+                                copy.rows = []
+                                return copy
+                            }
+                            return clean
+                        }
+                    }
                     if store.save(template) { templateName = "" }
                 }.disabled(templateName.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
             }.padding().background(.regularMaterial)
         }
         .safeAreaInset(edge: .bottom) {
             HStack {
-                Button("Luo PDF") {
+                Button(CloudPDFWords.preview(appLanguage)) {
+                    guard report.customRequiredFieldsFilled else {
+                        store.errorMessage = CloudCustomWords.missing(appLanguage)
+                        return
+                    }
                     applySettings()
-                    guard store.save(report) else { return }
-                    do { exported = try ReportPDF.export(report) }
+                    do { previewItem = CloudPDFPreviewItem(url: try ReportPDF.export(report, preview: true)) }
                     catch { store.errorMessage = AppMessage.error(error, fallback: "Local file operation failed.") }
                 }
-                if let exported { ShareLink(item: exported) { Label("Jaa PDF", systemImage: "square.and.arrow.up") } }
+                Button("Luo PDF") {
+                    guard report.customRequiredFieldsFilled else {
+                        store.errorMessage = CloudCustomWords.missing(appLanguage)
+                        return
+                    }
+                    applySettings()
+                    guard store.save(report) else { return }
+                    do {
+                        exported = try ReportPDF.export(report)
+                        exportedReport = report
+                        ads.recordExport(premium: premium, network: network)
+                    }
+                    catch { store.errorMessage = AppMessage.error(error, fallback: "Local file operation failed.") }
+                }
+                if let exported, exportedReport == report { ShareLink(item: exported) { Label("Jaa PDF", systemImage: "square.and.arrow.up") } }
             }.padding().frame(maxWidth: .infinity).background(.regularMaterial)
         }
+        .sheet(item: $previewItem) { item in CloudPDFPreview(url: item.url, language: appLanguage) }
         .onAppear {
-            if report.observations.isEmpty { report.observations.append(InspectionObservation()) }
+            guard !editorInitialized else { return }
+            if report.kind == .custom {
+                if report.customSections == nil {
+                    report.customSections = [CloudCustomSection(fields: [CloudCustomField()])]
+                }
+            } else if report.kind == .freeform {
+                if report.customFields.isEmpty { report.customFields.append(CustomReportField()) }
+            } else if report.observations.isEmpty {
+                report.observations.append(InspectionObservation())
+            }
+            // Initial placeholder fields are not user edits; do not create an empty report.
+            lastPersistedDraft = report
+            editorInitialized = true
+        }
+        .onChange(of: report) { value in
+            guard editorInitialized, value != lastPersistedDraft else { return }
+            // Persist edits atomically, including those made immediately before going offline.
+            // Keep the PDF/settings snapshot behavior of the explicit Save and Export actions.
+            if store.save(value) { lastPersistedDraft = value }
         }
     }
     private func applySettings() {
         if report.pdfLanguage.isEmpty { report.pdfLanguage = UserDefaults.standard.string(forKey: "defaultPDFLanguage") ?? "en" }
+        if report.pdfPaper == nil { report.pdfPaper = report.resolvedPaper.rawValue }
+        if report.pdfPhotosPerPage == nil { report.pdfPhotosPerPage = report.resolvedPhotoCount }
+        if !report.includesSharedSettings { return }
         guard !report.settingsSnapshotCreated else { return }
         let settings = store.archive.settings
+        if report.pdfLayout == nil { report.pdfLayout=settings.pdfLayout }
         report.logoPath = settings.logoPath
         report.headerText = settings.headerText
         report.footerText = settings.footerText
@@ -380,10 +615,22 @@ private func newDraft(_ template: GeneralInspectionReport) -> GeneralInspectionR
     report.templateName = ""
     report.createdAt = ReportDate.today
     report.inspectionDate = ReportDate.today
+    report.planPages = []
+    report.customSections = report.customSections?.map { section in
+        var clean = section
+        clean.fields = section.fields.map { field in
+            var copy = field
+            copy.attachments = []
+            copy.rows = []
+            return copy
+        }
+        return clean
+    }
     report.observations = report.observations.map { observation in
         var copy = observation
         copy.id = UUID().uuidString.lowercased()
         copy.photos = []
+        copy.planPin = nil
         return copy
     }
     return report

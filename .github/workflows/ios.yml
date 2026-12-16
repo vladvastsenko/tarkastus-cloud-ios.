@@ -2,65 +2,99 @@ name: iOS simulator build
 on:
   workflow_dispatch:
     inputs:
-      offline_only:
-        description: Omit Firebase configuration for downloadable test IPA
-        type: boolean
-        default: true
       device_build:
         description: Build unsigned IPA for Windows sideload testing
         type: boolean
         default: false
   push:
     branches: [main]
+  pull_request:
+    branches: [main]
 permissions:
   contents: read
+concurrency:
+  group: ios-${{ github.event_name }}-${{ github.event_name == 'workflow_dispatch' && github.run_id || github.ref }}
+  cancel-in-progress: true
 jobs:
   build:
     runs-on: macos-15
     steps:
       - uses: actions/checkout@v4
+      - name: Test Android template exchange
+        run: |
+          swiftc TarkastusCloud/Models/CloudCustomReport.swift TarkastusCloud/Models/CloudTemplateExchange.swift TarkastusCloud/Models/CloudPDFOptions.swift TarkastusCloud/Models/CloudPlan.swift tests/CloudTemplateExchangeTests.swift -o "$RUNNER_TEMP/cloud-template-tests"
+          "$RUNNER_TEMP/cloud-template-tests"
+      - name: Test archive search
+        run: |
+          swiftc TarkastusCloud/Models/CloudReportSearch.swift TarkastusCloud/Models/CloudCollectionPagination.swift tests/CloudReportSearchTests.swift -o "$RUNNER_TEMP/cloud-search-tests"
+          "$RUNNER_TEMP/cloud-search-tests"
+      - name: Test shared PDF exchange policy
+        run: |
+          swiftc TarkastusCloud/Cloud/CloudPDFExchangePolicy.swift tests/CloudPDFExchangeTests.swift -o "$RUNNER_TEMP/cloud-pdf-exchange-tests"
+          "$RUNNER_TEMP/cloud-pdf-exchange-tests"
+      - name: Test backup restore safety
+        run: |
+          swiftc TarkastusCloud/Cloud/CloudPDFExchangePolicy.swift TarkastusCloud/Storage/BackupRestorePolicy.swift tests/BackupRestorePolicyTests.swift -o "$RUNNER_TEMP/cloud-backup-restore-tests"
+          "$RUNNER_TEMP/cloud-backup-restore-tests"
+      - name: Check removed account dependencies
+        run: |
+          if git grep -nE 'import Firebase[A-Za-z]*|AccountSession|AccountGate|DriveConnectionView|AuthErrorDomain|AuthErrorCode' -- 'TarkastusCloud/*.swift' 'project.yml'; then
+            echo "Obsolete account code remains"
+            exit 1
+          fi
+          test ! -f TarkastusCloud/GoogleService-Info.plist
+          test ! -f scripts/configure_ios.py
       - name: Validate localization
         run: python3 scripts/check_localization.py
-      - name: Import pinned Android icon
+      - name: Validate additional locale drafts
+        run: python3 scripts/check_staged_localization.py --require-complete
+      - name: Import verified Android Cloud artwork
         run: bash scripts/fetch_android_icon.sh
+      - run: python3 scripts/check_user_guide.py
+      - name: Test signature PNG and rendered PDF background
+        run: |
+          swiftc TarkastusCloud/SignatureRaster.swift tests/SignatureRasterTests.swift -o "$RUNNER_TEMP/signature-tests"
+          "$RUNNER_TEMP/signature-tests"
       - run: brew install xcodegen
-      - name: Generate project with optional Firebase configuration
-        env:
-          FIREBASE_IOS_PLIST: ${{ (github.event_name != 'workflow_dispatch' || !inputs.offline_only) && secrets.FIREBASE_IOS_PLIST || '' }}
-        run: |
-          if [ -n "$FIREBASE_IOS_PLIST" ]; then
-            umask 077
-            printf '%s' "$FIREBASE_IOS_PLIST" > "$RUNNER_TEMP/firebase-ios.plist"
-            python3 scripts/configure_ios.py "$RUNNER_TEMP/firebase-ios.plist"
-            rm "$RUNNER_TEMP/firebase-ios.plist"
-            xcodegen generate --spec project.local.yml
-          else
-            echo "Firebase configuration absent; building offline simulator variant."
-            xcodegen generate
-          fi
+      - name: Generate Firebase-free iOS project
+        run: xcodegen generate
       - run: xcodebuild -project TarkastusCloud.xcodeproj -scheme TarkastusCloud -configuration Debug -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' CODE_SIGNING_ALLOWED=NO -derivedDataPath build build
-      - name: Verify bundled Firebase configuration
-        env:
-          FIREBASE_IOS_PLIST: ${{ (github.event_name != 'workflow_dispatch' || !inputs.offline_only) && secrets.FIREBASE_IOS_PLIST || '' }}
+      - name: Run actual PDF renderer regression tests on iOS Simulator
         run: |
-          python3 - <<'PY'
-          import os, pathlib, plistlib
-          app = pathlib.Path("build/Build/Products/Debug-iphonesimulator/TarkastusCloud.app")
-          assert app.is_dir(), "App bundle missing"
-          if os.environ.get("FIREBASE_IOS_PLIST"):
-              config = plistlib.loads((app / "GoogleService-Info.plist").read_bytes())
-              info = plistlib.loads((app / "Info.plist").read_bytes())
-              assert config["BUNDLE_ID"] == info["CFBundleIdentifier"]
-              assert config["REVERSED_CLIENT_ID"] in [s for t in info.get("CFBundleURLTypes", []) for s in t.get("CFBundleURLSchemes", [])]
-              print("Firebase configuration and OAuth callback verified in app bundle")
-          else:
-              print("Offline build: Firebase secret absent")
-          PY
+          set -euo pipefail
+          device=$(xcrun simctl list devices available -j | python3 -c 'import json,sys; d=json.load(sys.stdin)["devices"]; print(next(x["udid"] for runtime in sorted(d,reverse=True) for x in d[runtime] if x["name"].startswith("iPhone") and x.get("isAvailable",True)))')
+          xcodebuild -project TarkastusCloud.xcodeproj -scheme TarkastusCloud -configuration Debug -destination "platform=iOS Simulator,id=$device" -parallel-testing-enabled NO CODE_SIGNING_ALLOWED=NO -derivedDataPath build -resultBundlePath "$RUNNER_TEMP/CloudPDFTests.xcresult" test
+      - name: Run existing regression tests on iPad Simulator
+        run: |
+          set -euo pipefail
+          device=$(xcrun simctl list devices available -j | python3 -c 'import json,sys; d=json.load(sys.stdin)["devices"]; print(next(x["udid"] for runtime in sorted(d,reverse=True) for x in d[runtime] if x["name"].startswith("iPad") and x.get("isAvailable",True)))')
+          xcodebuild -project TarkastusCloud.xcodeproj -scheme TarkastusCloud -configuration Debug -destination "platform=iOS Simulator,id=$device" -parallel-testing-enabled NO CODE_SIGNING_ALLOWED=NO -derivedDataPath build -resultBundlePath "$RUNNER_TEMP/CloudiPadTests.xcresult" test
+      - name: Preserve Cloud iPad test diagnostics
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: Cloud-iPad-regression-results
+          path: ${{ runner.temp }}/CloudiPadTests.xcresult
+          if-no-files-found: ignore
+          retention-days: 7
+      - name: Preserve Cloud PDF test diagnostics
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: Cloud-PDF-regression-results
+          path: ${{ runner.temp }}/CloudPDFTests.xcresult
+          if-no-files-found: ignore
+          retention-days: 7
+
+      - name: Verify account configuration is not bundled
+        run: |
+          test -d build/Build/Products/Debug-iphonesimulator/TarkastusCloud.app
+          test ! -f build/Build/Products/Debug-iphonesimulator/TarkastusCloud.app/GoogleService-Info.plist
       - name: Compile for physical iPhone (unsigned)
-        if: github.event_name == 'workflow_dispatch' && inputs.device_build
+        if: (github.event_name == 'workflow_dispatch' && inputs.device_build) || (github.event_name == 'pull_request' && github.head_ref == 'work/universal-cloud-ios' && github.event.pull_request.head.repo.full_name == github.repository)
         run: xcodebuild -project TarkastusCloud.xcodeproj -scheme TarkastusCloud -configuration Debug -sdk iphoneos -destination 'generic/platform=iOS' CODE_SIGNING_ALLOWED=NO -derivedDataPath device-build build
       - name: Package unsigned IPA
-        if: github.event_name == 'workflow_dispatch' && inputs.device_build
+        if: (github.event_name == 'workflow_dispatch' && inputs.device_build) || (github.event_name == 'pull_request' && github.head_ref == 'work/universal-cloud-ios' && github.event.pull_request.head.repo.full_name == github.repository)
         run: |
           set -euo pipefail
           app=device-build/Build/Products/Debug-iphoneos/TarkastusCloud.app
@@ -71,29 +105,22 @@ jobs:
           info = plistlib.loads((app / "Info.plist").read_bytes())
           assert info["CFBundleIdentifier"] == "fi.vladi.tarkastuscloud"
           assert "iPhoneOS" in info["CFBundleSupportedPlatforms"]
+          assert set(info["UIDeviceFamily"]) == {1, 2}, "Missing iPhone or iPad support"
           assert (app / info["CFBundleExecutable"]).is_file()
-          config = app / "GoogleService-Info.plist"
-          if config.exists():
-              firebase = plistlib.loads(config.read_bytes())
-              assert firebase["BUNDLE_ID"] == info["CFBundleIdentifier"]
-              assert firebase["REVERSED_CLIENT_ID"] in [s for t in info.get("CFBundleURLTypes", []) for s in t.get("CFBundleURLSchemes", [])]
+          assert not (app / "GoogleService-Info.plist").exists()
+          privacy = plistlib.loads((app / "PrivacyInfo.xcprivacy").read_bytes())
+          reasons = {item["NSPrivacyAccessedAPIType"]: set(item["NSPrivacyAccessedAPITypeReasons"])
+                     for item in privacy["NSPrivacyAccessedAPITypes"]}
+          assert reasons["NSPrivacyAccessedAPICategoryUserDefaults"] == {"CA92.1"}
+          assert reasons["NSPrivacyAccessedAPICategoryFileTimestamp"] == {"C617.1", "3B52.1"}
           PY
           mkdir -p package/Payload dist
           ditto "$app" package/Payload/TarkastusCloud.app
           (cd package && zip -qry ../dist/TarkastusCloud-unsigned.ipa Payload)
           unzip -tq dist/TarkastusCloud-unsigned.ipa
-      - name: Upload offline unsigned IPA
-        if: github.event_name == 'workflow_dispatch' && inputs.device_build
-        env:
-          FIREBASE_IOS_PLIST: ${{ (github.event_name != 'workflow_dispatch' || !inputs.offline_only) && secrets.FIREBASE_IOS_PLIST || '' }}
-        run: |
-          if [ -n "$FIREBASE_IOS_PLIST" ]; then
-            echo "Configured IPA contains Firebase configuration; not publishing it as an Actions artifact."
-            rm -f dist/TarkastusCloud-unsigned.ipa
-          fi
       - uses: actions/upload-artifact@v4
-        if: github.event_name == 'workflow_dispatch' && inputs.device_build && hashFiles('dist/TarkastusCloud-unsigned.ipa') != ''
+        if: ((github.event_name == 'workflow_dispatch' && inputs.device_build) || (github.event_name == 'pull_request' && github.head_ref == 'work/universal-cloud-ios' && github.event.pull_request.head.repo.full_name == github.repository)) && hashFiles('dist/TarkastusCloud-unsigned.ipa') != ''
         with:
           name: TarkastusCloud-unsigned
           path: dist/TarkastusCloud-unsigned.ipa
-          retention-days: 3
+          retention-days: 14
