@@ -324,6 +324,8 @@ struct GeneralDraftView: View {
     @State var report: GeneralInspectionReport
     @State private var lastPersistedDraft: GeneralInspectionReport?
     @State private var editorInitialized = false
+    @State private var pendingRemoval: (() -> Void)?
+    @State private var confirmRemoval = false
     var body: some View {
         Form {
             Picker("PDF language", selection: $report.pdfLanguage) {
@@ -418,7 +420,8 @@ struct GeneralDraftView: View {
                         TextField(UniversalEditorLabel.fieldValue.text(appLanguage), text: $field.value, axis: .vertical)
                         Button(UniversalEditorLabel.remove.text(appLanguage), role: .destructive) {
                             let id = field.id
-                            report.customFields.removeAll { $0.id == id }
+                            pendingRemoval = { report.customFields.removeAll { $0.id == id } }
+                            confirmRemoval = true
                         }
                     }
                 }
@@ -445,7 +448,8 @@ struct GeneralDraftView: View {
                     CloudReportPhotosView(photos: $observation.photos, language: appLanguage)
                     Button(UniversalEditorLabel.remove.text(appLanguage), role: .destructive) {
                         let id = observation.id
-                        report.observations.removeAll { $0.id == id }
+                        pendingRemoval = { report.observations.removeAll { $0.id == id } }
+                        confirmRemoval = true
                     }
                 }
             }
@@ -455,6 +459,13 @@ struct GeneralDraftView: View {
                 TextField("Yhteenveto", text: $report.summary, axis: .vertical)
             }
             TextField("Tarkastuspäivä", text: $report.inspectionDate)
+        }
+        .confirmationDialog(UniversalEditorLabel.remove.text(appLanguage) + "?", isPresented: $confirmRemoval, titleVisibility: .visible) {
+            Button(UniversalEditorLabel.remove.text(appLanguage), role: .destructive) {
+                pendingRemoval?()
+                pendingRemoval = nil
+            }
+            Button("Cancel", role: .cancel) { pendingRemoval = nil }
         }
         .navigationTitle(report.title(language: appLanguage))
         .toolbar { Button("Tallenna") { applySettings(); _ = store.save(report) } }
