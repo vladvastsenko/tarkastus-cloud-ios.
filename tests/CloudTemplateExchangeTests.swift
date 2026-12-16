@@ -3,6 +3,15 @@ import Foundation
 @main
 struct CloudTemplateExchangeTests {
     static func main() throws {
+        let empty = CloudCustomField(label:"Empty",value:" \n ")
+        let heading = CloudCustomField(label:"Unused heading",kind:.heading)
+        let zero = CloudCustomField(label:"Zero",kind:.number,value:"0")
+        let no = CloudCustomField(label:"Explicit no",kind:.checkbox,value:"false")
+        let unset = CloudCustomField(label:"Unset",kind:.checkbox)
+        precondition(CloudPDFContent.fields([heading,empty,unset]).isEmpty)
+        precondition(CloudPDFContent.fields([heading,empty,zero,no,heading,unset]).map(\.label) == ["Unused heading","Zero","Explicit no"])
+        let table=CloudPDFContent.table(columns:["A","B","C"],rows:[[" ","",""],["0","","No"],["","","yes"]])
+        precondition(table.columns == ["A","C"] && table.rows == [["0","No"],["","yes"]])
         var layout=CloudPDFLayout()
         precondition(layout.placement(.signature)==nil)
         let p=CloudPDFLayout.suggested(.signature)

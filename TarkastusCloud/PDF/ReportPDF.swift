@@ -90,8 +90,10 @@ enum ReportPDF {
             }
         }
         for section in r.customSections ?? [] {
-            if filled(section.title) { blocks.append(.section(section.title)) }
-            for f in section.fields {
+            let populated = CloudPDFContent.fields(section.fields)
+            guard !populated.isEmpty else { continue }
+            if filled(section.title) { blocks.append(.text(section.title,true)) }
+            for f in populated {
                 let label = f.label
                 switch f.kind {
                 case .heading:
@@ -107,10 +109,10 @@ enum ReportPDF {
                         for path in f.attachments { blocks.append(.signature(path)) }
                     }
                 case .table:
-                    let rows = f.rows.filter { row in row.contains { filled($0) } }
-                    if !rows.isEmpty {
+                    let table = CloudPDFContent.table(columns:f.columns,rows:f.rows)
+                    if !table.rows.isEmpty {
                         if filled(label) { blocks.append(.text(label, true)) }
-                        blocks.append(.table(f.columns, rows))
+                        blocks.append(.table(table.columns, table.rows))
                     }
                 default:
                     if f.isFilled {

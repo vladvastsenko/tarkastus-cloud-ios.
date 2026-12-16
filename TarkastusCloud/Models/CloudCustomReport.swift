@@ -83,3 +83,26 @@ struct CloudCustomSection: Codable, Equatable, Identifiable {
     var title = ""
     var fields: [CloudCustomField] = []
 }
+
+ // Export projection only: the editable template and its original column positions remain intact.
+enum CloudPDFContent {
+    static func filled(_ value:String)->Bool { !value.trimmingCharacters(in:.whitespacesAndNewlines).isEmpty }
+    static func table(columns:[String],rows:[[String]]) -> (columns:[String],rows:[[String]]) {
+        let padded=rows.map { row in columns.indices.map { $0 < row.count ? row[$0] : "" } }
+        let used=columns.indices.filter { col in padded.contains { filled($0[col]) } }
+        let projected=padded.map { row in used.map { row[$0] } }.filter { $0.contains(where:filled) }
+        return (used.map { columns[$0] },projected)
+    }
+    static func fields(_ fields:[CloudCustomField])->[CloudCustomField] {
+        var output:[CloudCustomField]=[]
+        var heading:CloudCustomField?
+        for field in fields {
+            if field.kind == .heading { heading=filled(field.label) ? field : nil; continue }
+            let present = field.kind == .table ? !table(columns:field.columns,rows:field.rows).rows.isEmpty : field.isFilled
+            guard present else { continue }
+            if let h=heading { output.append(h);heading=nil }
+            output.append(field)
+        }
+        return output
+    }
+}
