@@ -22,7 +22,7 @@ enum ReportPDF {
         case signature(String)
         case table([String], [[String]])
         case plan(CloudPlanPage, [CloudNumberedPin], String)
-        case reportPhotos([GeneralReportPhoto], Int, String)
+        case reportPhotos([GeneralReportPhoto], [String], Int)
     }
     private struct BandInput {
         let placement:CloudPDFPlacement
@@ -158,10 +158,21 @@ enum ReportPDF {
                 }
                 if !photos.isEmpty {
                     blocks.append(.text(CloudMediaWords.categoryTitle(category,language),true))
-                    for (n,photo) in photos.enumerated() where filled(photo.caption) {
-                        blocks.append(.text(String(n+1) + ". " + photo.caption,false))
+                    for photo in photos {
+                        guard let originalIndex = o.photos.firstIndex(where: { $0.id == photo.id }) else { continue }
+                        let tag = "#" + String(index + 1) + "." + String(originalIndex + 1)
+                        if let plan = r.planPage(for: photo.planPin) {
+                            let link = CloudMediaWords.plans(language) + ": " + plan.title + " · " + String(plan.page + 1)
+                            let caption = filled(photo.caption) ? photo.caption + " · " : ""
+                            blocks.append(.text(tag + " · " + caption + link, false))
+                        } else if filled(photo.caption) {
+                            blocks.append(.text(tag + " · " + photo.caption, false))
+                        }
                     }
-                    blocks.append(.reportPhotos(photos, r.resolvedPhotoCount, language))
+                    let badges = photos.map { photo in
+                        "#" + String(index + 1) + "." + String((o.photos.firstIndex { $0.id == photo.id } ?? 0) + 1)
+                    }
+                    blocks.append(.reportPhotos(photos, badges, r.resolvedPhotoCount))
                 }
             }
         }
@@ -327,7 +338,7 @@ enum ReportPDF {
             ]
             return CGImageSourceCreateThumbnailAtIndex(source, 0, options as CFDictionary).map { UIImage(cgImage: $0) } ?? PhotoFiles.image(path)
         }
-        func drawPhotos(_ paths: [String], columns: Int, rows: Int, separate: Bool, numbered: Bool = false) {
+        func drawPhotos(_ paths: [String], columns: Int, rows: Int, separate: Bool, labels: [String] = []) {
             guard !paths.isEmpty else { return }
             if separate && !pages.last!.isEmpty { next() }
             let gap: CGFloat = 6
@@ -344,15 +355,17 @@ enum ReportPDF {
                 let top = reserve(height)
                 for (i, path) in paths[start..<(start + allowed)].enumerated() {
                     let rect = CGRect(x: 36 + CGFloat(i) * (cellWidth + gap), y: top, width: cellWidth, height: height)
-                    let number = start + i + 1
+                    let label = labels.indices.contains(start + i) ? labels[start + i] : nil
                     pages[pages.count - 1].append {
                         autoreleasepool {
                             if let img = exportPhoto(path, slot: rect) { image(img, rect) }
                             else { renderFailure = NSError(domain:"CloudPDF",code:1,userInfo:[NSLocalizedDescriptionKey:missingPhoto]) }
-                            if numbered {
-                                let badge = CGRect(x: rect.minX + 4, y: rect.minY + 4, width: 25, height: 18)
+                            if let label {
+                                let attrs: [NSAttributedString.Key: Any] = [.font: pdfFont(10, bold: true), .foregroundColor: UIColor.black]
+                                let width = max(25, ceil((label as NSString).size(withAttributes: attrs).width) + 6)
+                                let badge = CGRect(x: rect.minX + 4, y: rect.minY + 4, width: width, height: 18)
                                 UIColor.white.setFill(); UIRectFill(badge)
-                                (String(number) as NSString).draw(at: CGPoint(x:badge.minX+3,y:badge.minY+2),withAttributes:[.font:pdfFont(10, bold: true),.foregroundColor:UIColor.black])
+                                (label as NSString).draw(at: CGPoint(x: badge.minX + 3, y: badge.minY + 2), withAttributes: attrs)
                             }
                         }
                     }
@@ -415,11 +428,11 @@ enum ReportPDF {
                 drawPhotos(paths, columns: grid.columns, rows: grid.rows, separate: false)
             case let .photoGrid(paths, columns, rows, separate):
                 drawPhotos(paths, columns: columns, rows: rows, separate: separate)
-            case let .reportPhotos(photos, count, _):
+            case let .reportPhotos(photos, labels, count):
                 let grid = CloudPDFOptions.grid(count)
                 drawPhotos(photos.map { photo in
                     !photo.annotatedPath.isEmpty ? photo.annotatedPath : photo.filePath
-                }, columns:grid.columns,rows:grid.rows,separate:false,numbered:true)
+                }, columns:grid.columns,rows:grid.rows,separate:false,labels:labels)
             case let .plan(plan, pins, language):
                 if !pages.last!.isEmpty { next() }
                 let heading = CloudMediaWords.plans(language) + " · " + plan.title + " · " + String(plan.page+1)
@@ -444,7 +457,7 @@ enum ReportPDF {
                     for item in pins where item.pin.valid {
                         let center = CGPoint(x:rect.minX+CGFloat(item.pin.x)*rect.width,y:rect.minY+CGFloat(item.pin.y)*rect.height)
                         let attrs: [NSAttributedString.Key:Any] = [.font:pdfFont(10, bold: true),.foregroundColor:UIColor.white]
-                        let number = String(item.number) as NSString
+                        let number = item.label as NSString
                         let textSize = number.size(withAttributes:attrs)
                         let radius = max(9,textSize.width/2+3)
                         UIColor.systemRed.setFill()

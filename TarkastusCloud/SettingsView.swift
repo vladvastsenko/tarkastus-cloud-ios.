@@ -16,6 +16,8 @@ struct SettingsView: View {
     @State private var pendingBackup: PrivateBackup?
     @State private var backupURL: URL?
     @State private var backupError = ""
+    @State private var backupScope: CloudBackupScope = .all
+    @State private var pendingRevision: UInt64?
     private var backupAllowed: Bool { premium.canUseLocalBackups && store.isAvailable }
     var body: some View {
         Form {
@@ -44,13 +46,17 @@ struct SettingsView: View {
             NavigationLink("Google Drive") { CloudDriveView() }
             Section("Private backup") {
                 if !premium.canUseLocalBackups { NavigationLink { CloudPremiumView() } label: { Text(verbatim: "Premium") } }
+                if backupAllowed {
+                    CloudBackupScopePicker(archive: store.archive, selection: $backupScope, language: appLanguage)
+                    if backupScope != .all { Text(CloudGroupWords.text(.scopedNote, appLanguage)).font(.caption) }
+                }
                 Button("Create backup") {
                     guard backupAllowed else { return }
-                    do { backupURL = try PrivateBackup.create(store: store); backupError = "" }
-                    catch { backupError = AppMessage.error(error, fallback: "Local file operation failed.") }
+                    do { backupURL = try PrivateBackup.create(store: store, scope: backupScope); backupError = "" }
+                    catch { backupError = CloudGroupWords.backupError(error, language: appLanguage) }
                 }.disabled(!backupAllowed)
                 Button("Restore backup") { if backupAllowed { importingBackup = true } }.disabled(!backupAllowed)
-                if let backupURL, backupAllowed { ShareLink(item: backupURL) { Text("Export backup") } }
+                if let backupURL, backupAllowed { ShareLink(item: backupURL) { Text(CloudGroupWords.text(.saveFiles, appLanguage)) } }
                 Text("Contains personal settings and reports. Do not save in the shared company folder.").font(.caption)
                 if !backupError.isEmpty { Text(backupError) }
             }
@@ -61,23 +67,28 @@ struct SettingsView: View {
         }
         .fileImporter(isPresented: $importingBackup, allowedContentTypes: [.json]) { result in
             guard backupAllowed else { pendingBackup = nil; return }
-            do { pendingBackup = try PrivateBackup.read(result.get()); confirmRestore = true }
-            catch { backupError = AppMessage.error(error, fallback: "Local file operation failed.") }
+            do { pendingBackup = try PrivateBackup.read(result.get()); pendingRevision = store.revision; confirmRestore = true }
+            catch { backupError = CloudGroupWords.backupError(error, language: appLanguage) }
         }
-        .confirmationDialog("Replace local archive?", isPresented: $confirmRestore, titleVisibility: .visible) {
-            Button("Restore", role: .destructive) {
+        .confirmationDialog(pendingBackup?.isScoped == true ? CloudGroupWords.text(.importGroup, appLanguage) : AppMessage.text("Replace local archive?"), isPresented: $confirmRestore, titleVisibility: .visible) {
+            Button(pendingBackup?.isScoped == true ? CloudGroupWords.text(.add, appLanguage) : AppMessage.text("Restore"),
+                   role: pendingBackup?.isScoped == true ? nil : .destructive) {
                 guard backupAllowed else { pendingBackup = nil; return }
                 do {
                     if let pendingBackup {
+                        guard pendingRevision == store.revision else { throw NSError(domain: "PrivateBackup", code: 11, userInfo: nil) }
                         backupURL = try pendingBackup.restore(store: store)
                         settings = store.archive.settings
                         backupError = ""
                     }
-                } catch { backupError = AppMessage.error(error, fallback: "Local file operation failed.") }
+                } catch { backupError = CloudGroupWords.backupError(error, language: appLanguage) }
                 pendingBackup = nil
             }
             Button("Cancel", role: .cancel) { pendingBackup = nil }
-        } message: { Text("A recovery copy of your current archive will be saved first.") }
+        } message: {
+            if pendingBackup?.isScoped == true { Text(CloudGroupWords.text(.scopedNote, appLanguage)) }
+            else { Text("A recovery copy of your current archive will be saved first.") }
+        }
         .onChange(of: premium.canUseLocalBackups) { allowed in
             if !allowed { pendingBackup = nil; confirmRestore = false; importingBackup = false }
         }

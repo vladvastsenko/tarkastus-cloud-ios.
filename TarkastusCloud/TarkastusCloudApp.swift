@@ -8,10 +8,8 @@ struct TarkastusCloudApp: App {
     @StateObject private var network = CloudNetwork()
     @StateObject private var ads = CloudAds()
     @Environment(\.scenePhase) private var scenePhase
+    @Environment(\.colorScheme) private var colorScheme
     @AppStorage("appLanguage") private var appLanguage = "en"
-    @State private var archiveQuery = ""
-    @State private var removingReport: GeneralInspectionReport?
-    @State private var confirmReportRemoval = false
     var body: some Scene {
         WindowGroup {
             LanguageGate(personalName: store.archive.settings.inspectorName) {
@@ -19,19 +17,40 @@ struct TarkastusCloudApp: App {
             CloudNetworkGate {
             NavigationStack {
                 ScrollView {
-                    VStack(alignment: .leading, spacing: 24) {
-                        Text("Choose the type of report to create.").font(.title3)
+                    VStack(alignment: .leading, spacing: 12) {
+                        Text("Choose the type of report to create.")
+                            .font(.title3.weight(.semibold))
+                            .foregroundStyle(CloudHomePalette.ink(colorScheme))
                         ForEach(UniversalReportType.allCases) { type in
                             NavigationLink {
                                 GeneralDraftView(report: GeneralInspectionReport(reportType: type.rawValue))
                             } label: {
-                                Text(type.title(language: appLanguage))
-                                    .frame(maxWidth: .infinity).padding(.vertical, 10)
-                            }.buttonStyle(.borderedProminent)
+                                Label(type.title(language: appLanguage), systemImage: type.homeSymbol)
+                                    .font(.body.weight(.semibold))
+                                    .foregroundStyle(CloudHomePalette.ink(colorScheme))
+                                    .labelStyle(CloudHomeLabelStyle())
+                                    .multilineTextAlignment(.leading)
+                                    .frame(maxWidth: .infinity, minHeight: 64, alignment: .leading)
+                                    .padding(.horizontal, 16)
+                                    .background(CloudHomePalette.card(colorScheme), in: RoundedRectangle(cornerRadius: 12))
+                                    .overlay {
+                                        RoundedRectangle(cornerRadius: 12)
+                                            .strokeBorder(CloudHomePalette.border(colorScheme), lineWidth: 1)
+                                            .allowsHitTesting(false)
+                                    }
+                                    .contentShape(RoundedRectangle(cornerRadius: 12))
+                            }
+                            .buttonStyle(CloudHomeCardStyle())
                             .accessibilityIdentifier("new-report-" + type.rawValue)
                         }
-                    }.padding(24).padding(.top, 32)
+                    }
+                    .frame(maxWidth: 760)
+                    .padding(16)
+                    .frame(maxWidth: .infinity)
                 }
+                .background(CloudHomePalette.canvas(colorScheme).ignoresSafeArea())
+                .toolbarBackground(CloudHomePalette.header(colorScheme), for: .navigationBar)
+                .toolbarBackground(.visible, for: .navigationBar)
                 .safeAreaInset(edge: .bottom) {
                     if CloudAds.allowed(premium, network) && ads.ready {
                         CloudTestBanner().frame(width: 320, height: 50)
@@ -45,56 +64,7 @@ struct TarkastusCloudApp: App {
                 .toolbar {
                     ToolbarItem(placement: .navigationBarLeading) {
                         NavigationLink {
-                            List {
-                    NavigationLink("PDF") { PDFArchiveView() }
-                    Section("Mallit") {
-                        CloudTemplateTransferView(language: appLanguage)
-                        ForEach(store.archive.general.filter { !$0.templateName.isEmpty && matches($0) }, id: \.id) { template in
-                            NavigationLink(template.templateName) {
-                                GeneralDraftView(report: newDraft(template))
-                            }
-                            .swipeActions(edge: .trailing, allowsFullSwipe: false) {
-                                Button(role: .destructive) { removingReport = template; confirmReportRemoval = true } label: {
-                                    Label(UniversalEditorLabel.remove.text(appLanguage), systemImage: "trash")
-                                }
-                            }
-                        }
-                    }
-                    NavigationLink { CloudCollectionView(language: appLanguage) } label: {
-                        Label(CloudCollectionWords.title(appLanguage), systemImage: "doc.on.doc")
-                    }
-                    Section("Tallennetut") {
-                        ForEach(store.archive.general.filter { $0.templateName.isEmpty && matches($0) }, id: \.id) { report in
-                            NavigationLink {
-                                GeneralDraftView(report: report)
-                            } label: {
-                                VStack(alignment: .leading) {
-                                    Text(report.title(language: appLanguage))
-                                    Text(report.siteAddress.isEmpty ? report.createdAt : report.siteAddress).font(.caption)
-                                }
-                            }
-                            .swipeActions(edge: .trailing, allowsFullSwipe: false) {
-                                Button(role: .destructive) { removingReport = report; confirmReportRemoval = true } label: {
-                                    Label(UniversalEditorLabel.remove.text(appLanguage), systemImage: "trash")
-                                }
-                            }
-                        }
-                    }
-
-                            }.navigationTitle("Archive")
-                                .searchable(text: $archiveQuery, prompt: Text(CloudReportSearch.title(appLanguage)))
-                                .confirmationDialog(UniversalEditorLabel.remove.text(appLanguage) + "?", isPresented: $confirmReportRemoval, titleVisibility: .visible) {
-                                    Button(UniversalEditorLabel.remove.text(appLanguage), role: .destructive) {
-                                        if let report = removingReport, premium.hasPremium || network.status == .online {
-                                            var next = store.archive
-                                            next.general.removeAll { $0.id == report.id }
-                                            _ = store.commit(next)
-                                        }
-                                        removingReport = nil
-                                    }
-                                    Button("Cancel", role: .cancel) { removingReport = nil }
-                                } message: { Text(removingReport?.templateName.isEmpty == false ? removingReport?.templateName ?? "" : removingReport?.title(language: appLanguage) ?? "") }
-                                .onDisappear { archiveQuery = "" }
+                            CloudEditableArchiveView(appLanguage: appLanguage)
                         } label: { Image(systemName: "folder") }
                         .accessibilityIdentifier("home-archive")
                     }
@@ -103,11 +73,11 @@ struct TarkastusCloudApp: App {
                 .navigationBarTitleDisplayMode(.inline)
                 .toolbar {
                     ToolbarItem(placement: .principal) {
-                        Image("CloudHeaderIcon").resizable().scaledToFit().frame(width: 34, height: 34)
+                        Image("CloudHeaderIcon").resizable().scaledToFit().frame(width: 32, height: 32)
                             .accessibilityLabel(Text("Tarkastus Cloud"))
                     }
                 }
-                .tint(CloudBrand.accent)
+                .tint(CloudHomePalette.accent(colorScheme))
                 .toolbar {
                     ToolbarItemGroup(placement: .navigationBarTrailing) {
                         NavigationLink { CloudPremiumView() } label: {
@@ -118,7 +88,6 @@ struct TarkastusCloudApp: App {
                         NavigationLink(destination: SettingsView(settings: store.archive.settings)) { Image(systemName: "gearshape") }
                     }
                 }
-                .environmentObject(store)
                 .alert("Error", isPresented: Binding(get: { store.errorMessage != nil }, set: { if !$0 { store.errorMessage = nil } })) {
                     Button("OK") { store.errorMessage = nil }
                 } message: { Text(store.errorMessage ?? "") }
@@ -126,6 +95,7 @@ struct TarkastusCloudApp: App {
             }
             }
             }
+            .environmentObject(store)
             .environmentObject(ads)
             .environmentObject(network)
             .environmentObject(premium)
@@ -140,14 +110,7 @@ struct TarkastusCloudApp: App {
             }
         }
     }
-    private func matches(_ report: GeneralInspectionReport) -> Bool {
-        CloudReportSearch.matches(archiveQuery, fields: [
-            report.customerName, report.siteName, report.siteAddress, report.customerAddress,
-            report.documentTitle ?? "", report.templateName, report.inspectorName,
-            report.clientOrRepresentative, report.folderPath, report.title(language: appLanguage),
-            report.kind.title(language: appLanguage)
-        ] + CloudReportSearch.dateFields(report.createdAt) + CloudReportSearch.dateFields(report.inspectionDate))
-    }
+
 }
 
 struct ReportDraftView: View {
@@ -352,6 +315,9 @@ struct GeneralDraftView: View {
     @State private var pendingRemoval: (() -> Void)?
     @State private var confirmRemoval = false
     var body: some View {
+        // NavigationLink evaluates destination builders eagerly. Capture the value while
+        // this editor's environment is installed, not inside a destination Binding getter.
+        let defaultPDFLayout = store.archive.settings.pdfLayout
         Form {
             Picker("PDF language", selection: $report.pdfLanguage) {
                 Text("Default").tag("")
@@ -381,11 +347,13 @@ struct GeneralDraftView: View {
             NavigationLink {
                 Form {
                     CloudLayoutFields(language:appLanguage,layout:Binding(
-                        get:{report.pdfLayout ?? (report.settingsSnapshotCreated ? nil : store.archive.settings.pdfLayout) ?? CloudPDFLayout()},
+                        get:{report.pdfLayout ?? (report.settingsSnapshotCreated ? nil : defaultPDFLayout) ?? CloudPDFLayout()},
                         set:{report.pdfLayout=$0}
                     ))
                 }.navigationTitle(CloudPlacementWords.text(0,appLanguage))
+                   .accessibilityIdentifier("report-pdf-layout-options")
             } label: { Text(CloudPlacementWords.text(0,appLanguage)) }
+                .accessibilityIdentifier("report-pdf-layout-open")
             Section("Asiakas ja kohde") {
                 Picker("Asiakas", selection: $report.customerId) {
                     Text("—").tag("")
@@ -457,9 +425,7 @@ struct GeneralDraftView: View {
                 get: { report.planPages ?? [] },
                 set: { report.planPages = $0 }
             ), pins: report.numberedPins, language: appLanguage) { id in
-                for index in report.observations.indices where report.observations[index].planPin?.pageID == id {
-                    report.observations[index].planPin = nil
-                }
+                report.clearPins(on: id)
             }
             if report.kind != .custom || !report.observations.isEmpty {
             ForEach($report.observations, id: \.id) { $observation in
@@ -470,7 +436,9 @@ struct GeneralDraftView: View {
                     CloudPlanPinEditor(pages: report.planPages ?? [], pins: report.numberedPins,
                         number: (report.observations.firstIndex(where: { $0.id == observation.id }) ?? 0) + 1,
                         language: appLanguage, pin: $observation.planPin)
-                    CloudReportPhotosView(photos: $observation.photos, language: appLanguage)
+                    CloudReportPhotosView(photos: $observation.photos, language: appLanguage,
+                        pages: report.planPages ?? [], pins: report.numberedPins,
+                        observationNumber: (report.observations.firstIndex(where: { $0.id == observation.id }) ?? 0) + 1)
                     Button(UniversalEditorLabel.remove.text(appLanguage), role: .destructive) {
                         let id = observation.id
                         pendingRemoval = { report.observations.removeAll { $0.id == id } }
@@ -573,7 +541,7 @@ struct GeneralDraftView: View {
             guard editorInitialized, value != lastPersistedDraft else { return }
             // Persist edits atomically, including those made immediately before going offline.
             // Keep the PDF/settings snapshot behavior of the explicit Save and Export actions.
-            if store.save(value) { lastPersistedDraft = value }
+            if store.save(value, notify: false) { lastPersistedDraft = value }
         }
     }
     private func applySettings() {
@@ -609,7 +577,7 @@ private func newDraft(_ template: InspectionReport) -> InspectionReport {
     report.workEndDate = ""
     return report
 }
-private func newDraft(_ template: GeneralInspectionReport) -> GeneralInspectionReport {
+func newDraft(_ template: GeneralInspectionReport) -> GeneralInspectionReport {
     var report = template
     report.id = UUID().uuidString.lowercased()
     report.templateName = ""
@@ -634,4 +602,65 @@ private func newDraft(_ template: GeneralInspectionReport) -> GeneralInspectionR
         return copy
     }
     return report
+}
+
+// The Android Cloud palette is the light theme reference. Use semantic
+// surfaces in dark mode rather than forcing those light colors.
+private enum CloudHomePalette {
+    static func accent(_ scheme: ColorScheme) -> Color {
+        scheme == .dark ? Color(red: 0.56, green: 0.76, blue: 1) : rgb(0x1E5B91)
+    }
+    static func canvas(_ scheme: ColorScheme) -> Color {
+        scheme == .dark ? Color(uiColor: .systemBackground) : rgb(0xF0F7FF)
+    }
+    static func card(_ scheme: ColorScheme) -> Color {
+        scheme == .dark ? Color(uiColor: .secondarySystemBackground) : .white
+    }
+    static func border(_ scheme: ColorScheme) -> Color {
+        scheme == .dark ? Color(uiColor: .separator) : rgb(0xD3E1EF)
+    }
+    static func header(_ scheme: ColorScheme) -> Color {
+        scheme == .dark ? Color(uiColor: .secondarySystemBackground) : rgb(0xDEEEFF)
+    }
+    static func ink(_ scheme: ColorScheme) -> Color {
+        scheme == .dark ? .primary : rgb(0x1C302C)
+    }
+    private static func rgb(_ hex: UInt32) -> Color {
+        Color(red: Double((hex >> 16) & 255) / 255,
+              green: Double((hex >> 8) & 255) / 255,
+              blue: Double(hex & 255) / 255)
+    }
+}
+
+private struct CloudHomeLabelStyle: LabelStyle {
+    @Environment(\.colorScheme) private var colorScheme
+    func makeBody(configuration: Configuration) -> some View {
+        HStack(spacing: 12) {
+            configuration.icon
+                .foregroundStyle(CloudHomePalette.accent(colorScheme))
+                .accessibilityHidden(true)
+            configuration.title.padding(.vertical, 10)
+        }
+    }
+}
+
+private struct CloudHomeCardStyle: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label.opacity(configuration.isPressed ? 0.75 : 1)
+    }
+}
+
+private extension UniversalReportType {
+    var homeSymbol: String {
+        switch self {
+        case .inspection: "doc.text.magnifyingglass"
+        case .defects: "exclamationmark.triangle"
+        case .handover: "checkmark.seal"
+        case .warranty: "shield"
+        case .visit: "mappin"
+        case .supervision: "checklist"
+        case .custom: "doc.badge.plus"
+        case .freeform: "square.and.pencil"
+        }
+    }
 }
