@@ -488,7 +488,7 @@ enum ReportPDF {
         }
         if let renderFailure { throw renderFailure }
         guard !data.isEmpty, data.count <= 100 * 1024 * 1024,
-              let verified = PDFDocument(data:data), verified.pageCount == pages.count else { throw CocoaError(.fileWriteCorruptFile) }
+              let verified = PDFDocument(data:data), verified.pageCount == pages.count else { throw CocoaError(.fileWriteUnknown) }
         let directory = preview ? FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true) : try PDFArchive.directory()
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
         return try CloudPDFExchangePolicy.storeSnapshot(data, name: name, directory: directory)
