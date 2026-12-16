@@ -18,3 +18,12 @@ jobs:
             TarkastusCloud/Migration/CloudDirectoryTransfer.swift tests/CloudDirectoryTransferTests.swift \
             -o "$RUNNER_TEMP/cloud-directory-tests"
           "$RUNNER_TEMP/cloud-directory-tests" tests/fixtures/cloud-directory/records-v1.json
+  linux-foundation:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Run Foundation vectors with extracted checked-in Cloud type definitions
+        run: |
+          swift --version
+          bash scripts/check_cloud_directory_transfer.sh
