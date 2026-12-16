@@ -38,9 +38,9 @@ final class CloudPlanPhotoPinTests: XCTestCase {
     @MainActor func testActualPDFUsesPhotoOrdinalAcrossCategories() throws {
         let png = try XCTUnwrap(UIGraphicsImageRenderer(size: CGSize(width: 200, height: 150)).image { r in
             UIColor.lightGray.setFill()
-            r.cgContext.fill(CGRect(x: 0, y: 0, width: 200, height: 150))
+            r.fill(CGRect(x: 0, y: 0, width: 200, height: 150))
         }.pngData())
-        let path = try PhotoFiles.savePNG(png, prefix: "pin_test_")
+        let path = try PhotoFiles.savePNG(png, prefix: "plan_")
         defer { try? FileManager.default.removeItem(at: PhotoFiles.directory.appendingPathComponent(path)) }
         var report = fixture()
         report.pdfLanguage = "en"
@@ -54,7 +54,7 @@ final class CloudPlanPhotoPinTests: XCTestCase {
         defer { try? FileManager.default.removeItem(at: url) }
         let doc = try XCTUnwrap(PDFDocument(url: url))
         let text = (0..<doc.pageCount).compactMap { doc.page(at: $0)?.string }.joined(separator: "\n")
-        XCTAssertTrue(text.contains("#1.2"))
+        XCTAssertGreaterThanOrEqual(text.components(separatedBy: "#1.2").count - 1, 2)
         XCTAssertTrue(text.contains("Evidence"))
         XCTAssertTrue(text.contains("Second plan"))
     }
