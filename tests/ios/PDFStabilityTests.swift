@@ -8,15 +8,24 @@ final class PDFStabilityTests: XCTestCase {
         var report=GeneralInspectionReport()
         report.pdfLanguage="ru"
         report.pdfPaper="A4"
-        report.siteName="FIXTURE_OBJECT_82"
+        report.siteName="OBJECTZEBRA"
         report.customerName="  "
         report.inspectorPhone=""
-        report.generalObservations=(0..<180).map{"FIXTURE_LINE_"+String($0)+" checked observation"}.joined(separator:"\n")+"\nFIXTURE_END_82"
+        let alphabet = Array("ABCDEFGHIJKLMNOPQRSTUVWXYZ")
+        var tokens: [String] = []
+        for index in 0..<180 {
+            let first = String(alphabet[index / 26])
+            let second = String(alphabet[index % 26])
+            let token = "OBSERVATION" + first + second + "ZEBRA"
+            tokens.append(token)
+        }
+        let observations = tokens.map { $0 + " checked observation" }.joined(separator: "\n") + "\nENDZEBRA"
+        report.generalObservations = observations
         report.customSections=[
-            CloudCustomSection(title:"UNUSED_SECTION_82",fields:[CloudCustomField(label:"UNUSED_FIELD_82",value:" ")]),
-            CloudCustomSection(title:"MEASUREMENTS_82",fields:[
-                CloudCustomField(label:"ZERO_82",kind:.number,value:"0"),
-                CloudCustomField(label:"TABLE_82",kind:.table,optionText:"COL_A_82\nUNUSED_COL_82\nCOL_C_82",rows:[["0","","yes"],[" ","",""]])
+            CloudCustomSection(title:"UNUSEDSECTIONZEBRA",fields:[CloudCustomField(label:"UNUSEDFIELDZEBRA",value:" ")]),
+            CloudCustomSection(title:"MEASUREMENTSZEBRA",fields:[
+                CloudCustomField(label:"ZEROZEBRA",kind:.number,value:"0"),
+                CloudCustomField(label:"TABLEZEBRA",kind:.table,optionText:"COLUMNALPHAZEBRA\nUNUSEDCOLUMNZEBRA\nCOLUMNGAMMAZEBRA",rows:[["0","","yes"],[" ","",""]])
             ])
         ]
         let url=try ReportPDF.export(report,preview:true)
@@ -31,14 +40,17 @@ final class PDFStabilityTests: XCTestCase {
         // A nonempty text layer is essential; don't accept a blank PDF.
         XCTAssertGreaterThan(text.trimmingCharacters(in:.whitespacesAndNewlines).count,100)
         XCTAssertGreaterThan(pdf.pageCount,1)
-        XCTAssertTrue(text.contains("FIXTURE_OBJECT_82"))
-        XCTAssertTrue(text.contains("FIXTURE_END_82"))
-        XCTAssertTrue(text.contains("ZERO_82"))
-        XCTAssertTrue(text.contains("COL_A_82"))
-        XCTAssertTrue(text.contains("COL_C_82"))
-        XCTAssertFalse(text.contains("UNUSED_SECTION_82"))
-        XCTAssertFalse(text.contains("UNUSED_FIELD_82"))
-        XCTAssertFalse(text.contains("UNUSED_COL_82"))
+        let compact = String(text.filter { !$0.isWhitespace })
+        let missing = tokens.filter { !compact.contains($0) }
+        XCTAssertTrue(missing.isEmpty, "Lost observation lines: " + missing.joined(separator: ", "))
+        XCTAssertTrue(compact.contains("OBJECTZEBRA"))
+        XCTAssertTrue(compact.contains("ENDZEBRA"))
+        XCTAssertTrue(compact.contains("ZEROZEBRA"))
+        XCTAssertTrue(compact.contains("COLUMNALPHAZEBRA"))
+        XCTAssertTrue(compact.contains("COLUMNGAMMAZEBRA"))
+        XCTAssertFalse(compact.contains("UNUSEDSECTIONZEBRA"))
+        XCTAssertFalse(compact.contains("UNUSEDFIELDZEBRA"))
+        XCTAssertFalse(compact.contains("UNUSEDCOLUMNZEBRA"))
         XCTAssertTrue(text.contains("Протокол"))
         let bounds=try XCTUnwrap(pdf.page(at:0)).bounds(for:.mediaBox)
         XCTAssertEqual(bounds.width,595,accuracy:2)
