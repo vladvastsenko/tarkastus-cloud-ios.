@@ -252,7 +252,7 @@ struct CloudDriveView: View {
             guard premium.canUseDrive else { throw DriveError.invalidResponse }
             let id = try await client.upload(name: name, parent: folder, data: bytes, mimeType: "application/json")
             try await client.validatePrivateBackupFile(id, in: folder)
-            let verified = try await client.download(id: id)
+            let verified = try await client.download(id:id,maxBytes:350*1024*1024)
             guard SyncPolicy.hash(verified) == SyncPolicy.hash(bytes) else { throw DriveError.invalidResponse }
             backups = try await backupItems(client, folder: folder)
             selectedBackup = id
@@ -278,7 +278,7 @@ struct CloudDriveView: View {
             let available = try await backupItems(client, folder: folder)
             guard available.contains(where: { $0.id == id }) else { throw DriveError.invalidResponse }
             try await client.validatePrivateBackupFile(id, in: folder)
-            let data = try await client.download(id: id)
+            let data = try await client.download(id:id,maxBytes:350*1024*1024)
             let envelope = try JSONDecoder().decode(BackupEnvelope.self, from: data)
             guard envelope.version == 1, envelope.identity == identity,
                   envelope.company == nil || envelope.company?.identity == identity,

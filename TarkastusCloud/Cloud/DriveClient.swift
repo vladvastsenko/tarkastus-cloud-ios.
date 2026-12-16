@@ -178,8 +178,23 @@ struct DriveClient {
             throw DriveError.invalidName
         }
     }
-    func download(id: String) async throws -> Data {
-        try await request(base + "/files/" + id, query: [.init(name: "alt", value: "media"), .init(name: "supportsAllDrives", value: "true")])
+    func download(id: String, maxBytes: Int = 100 * 1024 * 1024) async throws -> Data {
+        guard id.range(of:"^[A-Za-z0-9_-]+$",options:.regularExpression) != nil,
+              var components=URLComponents(string:base+"/files/"+id) else {throw DriveError.invalidName}
+        components.queryItems=[.init(name:"alt",value:"media"),.init(name:"supportsAllDrives",value:"true")]
+        guard let url=components.url else {throw DriveError.invalidResponse}
+        var request=URLRequest(url:url)
+        request.setValue("Bearer "+accessToken,forHTTPHeaderField:"Authorization")
+        let (file,response)=try await URLSession.shared.download(for:request)
+        defer {try? FileManager.default.removeItem(at:file)}
+        guard let http=response as? HTTPURLResponse else {throw DriveError.invalidResponse}
+        guard (200..<300).contains(http.statusCode) else {throw DriveError.http(http.statusCode)}
+        let info=try file.resourceValues(forKeys:[.isRegularFileKey,.isSymbolicLinkKey,.fileSizeKey])
+        guard info.isRegularFile==true,info.isSymbolicLink != true,let size=info.fileSize,size>0 else {throw DriveError.invalidResponse}
+        guard size<=maxBytes else {throw CocoaError(.fileReadTooLarge)}
+        let data=try Data(contentsOf:file)
+        guard data.count==size else {throw DriveError.invalidResponse}
+        return data
     }
     func ensureFolder(name: String, parent: String) async throws -> String {
         guard !name.isEmpty, !name.contains("/"), name != ".", name != ".." else { throw DriveError.invalidName }

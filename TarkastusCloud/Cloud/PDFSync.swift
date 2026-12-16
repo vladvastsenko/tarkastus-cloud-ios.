@@ -1,4 +1,5 @@
 import Foundation
+import PDFKit
 
 // Android's current shared PDF layout. PDFs are immutable snapshots:
 // a conflicting file is never overwritten or deleted by synchronization.
@@ -12,6 +13,17 @@ enum PDFSync {
         var uploaded = 0, downloaded = 0, conflicts = 0
         let fm = FileManager.default
         let folderType = "application/vnd.google-apps.folder"
+        func usablePDF(_ data:Data)->Bool {
+            CloudPDFExchangePolicy.validPDF(data) && data.count<=100*1024*1024 &&
+            { guard let pdf=PDFDocument(data:data),!pdf.isLocked else{return false};return pdf.pageCount>0 }()
+        }
+        func readPDF(_ url:URL)throws->Data {
+            let info=try url.resourceValues(forKeys:[.isRegularFileKey,.isSymbolicLinkKey,.fileSizeKey])
+            guard info.isRegularFile==true,info.isSymbolicLink != true,let size=info.fileSize,size>0,size<=100*1024*1024 else {throw CocoaError(.fileReadTooLarge)}
+            let data=try Data(contentsOf:url,options:.mappedIfSafe)
+            guard data.count==size else {throw DriveError.invalidResponse}
+            return data
+        }
 
         func walk(_ localRoot: URL, _ remoteID: String, _ depth: Int) async throws {
             guard depth <= 32 else { throw DriveError.invalidResponse }
@@ -52,12 +64,12 @@ enum PDFSync {
                 let matches = items.filter { $0.name == name }
                 guard matches.count <= 1, matches.allSatisfy({ $0.mimeType == "application/pdf" }) else { throw DriveError.ambiguousName }
                 let url = localRoot.appendingPathComponent(name)
-                let localData = try files[name].map { try Data(contentsOf: $0) }
-                if let localData, !CloudPDFExchangePolicy.validPDF(localData) { throw DriveError.invalidResponse }
+                let localData = try files[name].map { try readPDF($0) }
+                if let localData, !usablePDF(localData) { throw DriveError.invalidResponse }
                 let remoteData: Data?
                 if let item = matches.first {
                     let bytes = try await client.download(id: item.id)
-                    guard CloudPDFExchangePolicy.validPDF(bytes) else { throw DriveError.invalidResponse }
+                    guard usablePDF(bytes) else { throw DriveError.invalidResponse }
                     remoteData = bytes
                 } else { remoteData = nil }
 
