@@ -519,7 +519,7 @@ struct GeneralDraftView: View {
             guard editorInitialized, value != lastPersistedDraft else { return }
             // Persist edits atomically, including those made immediately before going offline.
             // Keep the PDF/settings snapshot behavior of the explicit Save and Export actions.
-            if store.save(value) { lastPersistedDraft = value }
+            if store.save(value, notify: false) { lastPersistedDraft = value }
         }
     }
     private func applySettings() {

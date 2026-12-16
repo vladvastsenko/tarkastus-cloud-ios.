@@ -63,6 +63,7 @@ struct CloudEditableArchiveView: View {
                                     }
                                     Button("Cancel", role: .cancel) { removingReport = nil }
                                 } message: { Text(removingReport?.templateName.isEmpty == false ? removingReport?.templateName ?? "" : removingReport?.title(language: appLanguage) ?? "") }
+                                .onAppear { store.refreshArchiveView() }
                                 .onDisappear { archiveQuery = "" }
     }
     private func matches(_ report: GeneralInspectionReport) -> Bool {
