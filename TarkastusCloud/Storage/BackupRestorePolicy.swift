@@ -6,7 +6,11 @@ enum BackupRestorePolicy {
     // Limit untrusted JSON before decoding (base64 attachments multiply memory use).
     static let maxBytes = 256 * 1024 * 1024
     static let rawLimit = 180 * 1024 * 1024
-    static func checkedData(_ url: URL, max: Int = maxBytes) throws -> Data {
+    static func checkedData(_ source: URL, max: Int = maxBytes) throws -> Data {
+        // The user can overwrite a selected backup and import it again through Files.
+        // Validate its current length/type, not URL metadata cached on the first read.
+        var url = source
+        url.removeAllCachedResourceValues()
         let info = try url.resourceValues(forKeys: [.isRegularFileKey,.isSymbolicLinkKey,.fileSizeKey])
         guard info.isRegularFile == true, info.isSymbolicLink != true,
               let size=info.fileSize, size > 0 else { throw CocoaError(.fileReadCorruptFile) }
