@@ -76,4 +76,68 @@ final class LaunchPersistenceTests: XCTestCase {
         XCTAssertEqual(field.value as? String, marker)
         XCTAssertEqual(app.state, .runningForeground)
     }
+
+    func testFreeLocalPDFAndPrivateBackupNavigation() throws {
+        let app = XCUIApplication()
+        let language = ["-AppleLanguages", "(en)", "-AppleLocale", "en_US", "-appLanguage", "en"]
+        app.launchArguments = language + ["-cloudTestPremium", "NO"]
+        app.launch()
+        try ready(app)
+
+        try open("home-settings", in: app)
+        let pdfSettings = app.descendants(matching: .any)["settings-pdf"].firstMatch
+        XCTAssertTrue(pdfSettings.isHittable, "PDF defaults should be visible without scrolling")
+        pdfSettings.tap()
+        XCTAssertTrue(app.descendants(matching: .any)["settings-pdf-photo-quality"].firstMatch.waitForExistence(timeout: 10))
+        app.navigationBars.firstMatch.buttons.firstMatch.tap()
+
+        try open("settings-general", in: app)
+        try reveal(app.staticTexts["Inspector profiles"].firstMatch, in: app)
+        XCTAssertFalse(app.descendants(matching: .any)["settings-local-backup"].firstMatch.exists)
+        XCTAssertFalse(app.descendants(matching: .any)["local-backup-create"].firstMatch.exists)
+        app.navigationBars.firstMatch.buttons.firstMatch.tap()
+
+        try open("settings-local-backup", in: app)
+        XCTAssertTrue(app.descendants(matching: .any)["local-backup-premium"].firstMatch.waitForExistence(timeout: 10))
+        XCTAssertFalse(app.buttons["local-backup-create"].exists)
+        XCTAssertFalse(app.buttons["local-backup-restore"].exists)
+        app.navigationBars.firstMatch.buttons.firstMatch.tap()
+        app.navigationBars.firstMatch.buttons.firstMatch.tap()
+
+        let marker = "FreeLocal-" + UUID().uuidString.prefix(8)
+        try open("new-report-inspection", in: app)
+        let title = app.textFields["report-title-field"]
+        try reveal(title, in: app)
+        title.tap()
+        title.typeText(marker)
+        XCTAssertEqual(title.value as? String, marker)
+        // The layout link dismisses the keyboard without forcing another draft save.
+        try open("report-pdf-layout-open", in: app)
+        app.navigationBars.firstMatch.buttons.firstMatch.tap()
+        try open("report-save-local-pdf", in: app)
+        XCTAssertTrue(app.descendants(matching: .any)["report-share-saved-pdf"].firstMatch.waitForExistence(timeout: 12))
+        XCTAssertFalse(app.navigationBars["Google Drive"].exists)
+        app.navigationBars.firstMatch.buttons.firstMatch.tap()
+
+        try open("home-archive", in: app)
+        let pdfFolder = app.descendants(matching: .any)["archive-local-pdfs"].firstMatch
+        try reveal(pdfFolder, in: app)
+        pdfFolder.tap()
+        let savedPDF = app.buttons.matching(NSPredicate(format: "label CONTAINS %@ AND label ENDSWITH %@", marker, ".pdf")).firstMatch
+        try reveal(savedPDF, in: app)
+        savedPDF.tap()
+        XCTAssertTrue(app.navigationBars.matching(NSPredicate(format: "identifier CONTAINS %@", marker)).firstMatch.waitForExistence(timeout: 10))
+
+        app.terminate()
+        app.launchArguments = language + ["-cloudTestPremium", "YES"]
+        app.launch()
+        try ready(app)
+        try open("home-settings", in: app)
+        try open("settings-local-backup", in: app)
+        let create = app.buttons["local-backup-create"]
+        let restore = app.buttons["local-backup-restore"]
+        XCTAssertTrue(create.waitForExistence(timeout: 10))
+        XCTAssertTrue(create.isEnabled)
+        XCTAssertTrue(restore.isEnabled)
+    }
 }

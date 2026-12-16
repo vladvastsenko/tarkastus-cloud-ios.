@@ -9,18 +9,11 @@ struct SettingsView: View {
     @EnvironmentObject private var network: CloudNetwork
     @EnvironmentObject private var ads: CloudAds
     @Environment(\.dismiss) private var dismiss
-    @State var settings: AppSettings
     @AppStorage("appLanguage") private var appLanguage = "en"
-    @State private var importingBackup = false
-    @State private var confirmRestore = false
-    @State private var pendingBackup: PrivateBackup?
-    @State private var backupURL: URL?
-    @State private var backupError = ""
-    @State private var backupScope: CloudBackupScope = .all
-    @State private var pendingRevision: UInt64?
-    private var backupAllowed: Bool { premium.canUseLocalBackups && store.isAvailable }
     var body: some View {
         Form {
+            NavigationLink { CloudPDFSettingsView(language: appLanguage) } label: { Text(CloudPDFWords.settings(appLanguage)) }
+                .accessibilityIdentifier("settings-pdf")
             NavigationLink { CloudPremiumView() } label: {
                 Label(premium.hasPremium ? "Premium" : "Free", systemImage: premium.hasPremium ? "crown.fill" : "crown")
                     .foregroundStyle(premium.hasPremium ? Color.orange : Color.secondary)
@@ -33,37 +26,55 @@ struct SettingsView: View {
             NavigationLink { CloudUserGuide(language: appLanguage) } label: { Label(CloudUserGuide.title(appLanguage), systemImage: "book") }
             Section("Language") {
                 LanguageSettingsPicker()
-                PDFLanguagePicker()
             }
             Section("Security") {
                 CloudBiometricSetting()
                 Text("Protect access with Face ID or Touch ID.").font(.caption)
             }
             NavigationLink("General settings") { GeneralSettingsView(settings: store.archive.settings) }
-            NavigationLink { CloudPDFSettingsView(language: appLanguage) } label: { Text(CloudPDFWords.settings(appLanguage)) }
-            NavigationLink("Backup and synchronization") {
-                Form {
+                .accessibilityIdentifier("settings-general")
+            NavigationLink("Private backup") { CloudLocalBackupView() }
+                .accessibilityIdentifier("settings-local-backup")
             NavigationLink("Google Drive") { CloudDriveView() }
+                .accessibilityIdentifier("settings-google-drive")
+            Button("Back") { dismiss() }
+        }
+        .navigationTitle("Settings and synchronization")
+    }
+}
+
+struct CloudLocalBackupView: View {
+    @EnvironmentObject private var store: LocalReportStore
+    @EnvironmentObject private var premium: CloudPremium
+    @AppStorage("appLanguage") private var appLanguage = "en"
+    @State private var importingBackup = false
+    @State private var confirmRestore = false
+    @State private var pendingBackup: PrivateBackup?
+    @State private var backupURL: URL?
+    @State private var backupError = ""
+    @State private var backupScope: CloudBackupScope = .all
+    @State private var pendingRevision: UInt64?
+    private var backupAllowed: Bool { premium.canUseLocalBackups && store.isAvailable }
+    var body: some View {
+        Form {
             Section("Private backup") {
-                if !premium.canUseLocalBackups { NavigationLink { CloudPremiumView() } label: { Text(verbatim: "Premium") } }
-                if backupAllowed {
+                if premium.canUseLocalBackups {
                     CloudBackupScopePicker(archive: store.archive, selection: $backupScope, language: appLanguage)
                     if backupScope != .all { Text(CloudGroupWords.text(.scopedNote, appLanguage)).font(.caption) }
+                    Button("Create backup") {
+                        guard backupAllowed else { return }
+                        do { backupURL = try PrivateBackup.create(store: store, scope: backupScope); backupError = "" }
+                        catch { backupError = CloudGroupWords.backupError(error, language: appLanguage) }
+                    }.disabled(!backupAllowed).accessibilityIdentifier("local-backup-create")
+                    Button("Restore backup") { if backupAllowed { importingBackup = true } }.disabled(!backupAllowed).accessibilityIdentifier("local-backup-restore")
+                    if let backupURL, backupAllowed { ShareLink(item: backupURL) { Text(CloudGroupWords.text(.saveFiles, appLanguage)) } }
+                    Text("Contains personal settings and reports. Do not save in the shared company folder.").font(.caption)
+                    if !backupError.isEmpty { Text(backupError) }
+                } else {
+                    NavigationLink { CloudPremiumView() } label: { Text(verbatim: "Premium") }
+                        .accessibilityIdentifier("local-backup-premium")
                 }
-                Button("Create backup") {
-                    guard backupAllowed else { return }
-                    do { backupURL = try PrivateBackup.create(store: store, scope: backupScope); backupError = "" }
-                    catch { backupError = CloudGroupWords.backupError(error, language: appLanguage) }
-                }.disabled(!backupAllowed)
-                Button("Restore backup") { if backupAllowed { importingBackup = true } }.disabled(!backupAllowed)
-                if let backupURL, backupAllowed { ShareLink(item: backupURL) { Text(CloudGroupWords.text(.saveFiles, appLanguage)) } }
-                Text("Contains personal settings and reports. Do not save in the shared company folder.").font(.caption)
-                if !backupError.isEmpty { Text(backupError) }
             }
-
-                }.navigationTitle("Backup and synchronization")
-            }
-            Button("Back") { dismiss() }
         }
         .fileImporter(isPresented: $importingBackup, allowedContentTypes: [.json]) { result in
             guard backupAllowed else { pendingBackup = nil; return }
@@ -78,7 +89,6 @@ struct SettingsView: View {
                     if let pendingBackup {
                         guard pendingRevision == store.revision else { throw NSError(domain: "PrivateBackup", code: 11, userInfo: nil) }
                         backupURL = try pendingBackup.restore(store: store)
-                        settings = store.archive.settings
                         backupError = ""
                     }
                 } catch { backupError = CloudGroupWords.backupError(error, language: appLanguage) }
@@ -90,10 +100,9 @@ struct SettingsView: View {
             else { Text("A recovery copy of your current archive will be saved first.") }
         }
         .onChange(of: premium.canUseLocalBackups) { allowed in
-            if !allowed { pendingBackup = nil; confirmRestore = false; importingBackup = false }
+            if !allowed { pendingBackup = nil; pendingRevision = nil; confirmRestore = false; importingBackup = false; backupURL = nil }
         }
-        .navigationTitle("Settings and synchronization")
-
+        .navigationTitle("Private backup")
     }
 }
 

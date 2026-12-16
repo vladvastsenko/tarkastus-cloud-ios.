@@ -85,7 +85,8 @@ struct TarkastusCloudApp: App {
                                 .foregroundStyle(premium.hasPremium ? Color.orange : Color.secondary)
                                 .accessibilityLabel(Text(verbatim: premium.hasPremium ? "Premium" : "Free"))
                         }
-                        NavigationLink(destination: SettingsView(settings: store.archive.settings)) { Image(systemName: "gearshape") }
+                        NavigationLink { SettingsView() } label: { Image(systemName: "gearshape") }
+                            .accessibilityIdentifier("home-settings")
                     }
                 }
                 .alert("Error", isPresented: Binding(get: { store.errorMessage != nil }, set: { if !$0 { store.errorMessage = nil } })) {
@@ -319,19 +320,21 @@ struct GeneralDraftView: View {
         // this editor's environment is installed, not inside a destination Binding getter.
         let defaultPDFLayout = store.archive.settings.pdfLayout
         Form {
-            Picker("PDF language", selection: $report.pdfLanguage) {
-                Text("Default").tag("")
-                ForEach(AppLanguage.allCases) { item in Text(item.name).tag(item.rawValue) }
-            }
-            Picker(CloudPDFWords.paper(appLanguage), selection: Binding(
-                get: { report.resolvedPaper.rawValue }, set: { report.pdfPaper = $0 }
-            )) {
-                ForEach(CloudPDFPaper.allCases) { Text($0.rawValue).tag($0.rawValue) }
-            }
-            Picker(CloudPDFWords.count(appLanguage), selection: Binding(
-                get: { report.resolvedPhotoCount }, set: { report.pdfPhotosPerPage = $0 }
-            )) {
-                ForEach(CloudPDFOptions.photoCounts, id: \.self) { Text(String($0)).tag($0) }
+            Section(CloudPDFWords.settings(appLanguage)) {
+                Picker("PDF language", selection: $report.pdfLanguage) {
+                    Text("Default").tag("")
+                    ForEach(AppLanguage.allCases) { item in Text(item.name).tag(item.rawValue) }
+                }
+                Picker(CloudPDFWords.paper(appLanguage), selection: Binding(
+                    get: { report.resolvedPaper.rawValue }, set: { report.pdfPaper = $0 }
+                )) {
+                    ForEach(CloudPDFPaper.allCases) { Text($0.rawValue).tag($0.rawValue) }
+                }
+                Picker(CloudPDFWords.count(appLanguage), selection: Binding(
+                    get: { report.resolvedPhotoCount }, set: { report.pdfPhotosPerPage = $0 }
+                )) {
+                    ForEach(CloudPDFOptions.photoCounts, id: \.self) { Text(String($0)).tag($0) }
+                }
             }
             TextField(UniversalEditorLabel.title.text(appLanguage), text: Binding(
                 get: { report.documentTitle ?? "" },
@@ -494,7 +497,7 @@ struct GeneralDraftView: View {
             }.padding().background(.regularMaterial)
         }
         .safeAreaInset(edge: .bottom) {
-            HStack {
+            HStack(spacing: 16) {
                 Button(CloudPDFWords.preview(appLanguage)) {
                     guard report.customRequiredFieldsFilled else {
                         store.errorMessage = CloudCustomWords.missing(appLanguage)
@@ -504,7 +507,7 @@ struct GeneralDraftView: View {
                     do { previewItem = CloudPDFPreviewItem(url: try ReportPDF.export(report, preview: true)) }
                     catch { store.errorMessage = AppMessage.error(error, fallback: "Local file operation failed.") }
                 }
-                Button("Luo PDF") {
+                Button(CloudPDFWords.saveLocally(appLanguage)) {
                     guard report.customRequiredFieldsFilled else {
                         store.errorMessage = CloudCustomWords.missing(appLanguage)
                         return
@@ -518,7 +521,11 @@ struct GeneralDraftView: View {
                     }
                     catch { store.errorMessage = AppMessage.error(error, fallback: "Local file operation failed.") }
                 }
-                if let exported, exportedReport == report { ShareLink(item: exported) { Label("Jaa PDF", systemImage: "square.and.arrow.up") } }
+                .accessibilityIdentifier("report-save-local-pdf")
+                if let exported, exportedReport == report {
+                    ShareLink(item: exported) { Label("Jaa PDF", systemImage: "square.and.arrow.up").labelStyle(.iconOnly) }
+                        .accessibilityIdentifier("report-share-saved-pdf")
+                }
             }.padding().frame(maxWidth: .infinity).background(.regularMaterial)
         }
         .sheet(item: $previewItem) { item in CloudPDFPreview(url: item.url, language: appLanguage) }

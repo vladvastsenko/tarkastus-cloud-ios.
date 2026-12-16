@@ -13,6 +13,7 @@ struct CloudEditableArchiveView: View {
     var body: some View {
         List {
                     NavigationLink("PDF") { PDFArchiveView() }
+                        .accessibilityIdentifier("archive-local-pdfs")
                     Section("Mallit") {
                         CloudTemplateTransferView(language: appLanguage)
                         ForEach(store.archive.general.filter { !$0.templateName.isEmpty && matches($0) }, id: \.id) { template in
