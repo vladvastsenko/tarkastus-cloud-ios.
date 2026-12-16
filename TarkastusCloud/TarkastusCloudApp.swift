@@ -119,6 +119,7 @@ struct TarkastusCloudApp: App {
                                     }
                                     Button("Cancel", role: .cancel) { removingReport = nil }
                                 } message: { Text(removingReport?.templateName.isEmpty == false ? removingReport?.templateName ?? "" : removingReport?.title(language: appLanguage) ?? "") }
+                                .onAppear { store.refreshArchiveView() }
                                 .onDisappear { archiveQuery = "" }
                         } label: { Image(systemName: "folder") }
                         .accessibilityIdentifier("home-archive")
@@ -603,7 +604,7 @@ struct GeneralDraftView: View {
             guard editorInitialized, value != lastPersistedDraft else { return }
             // Persist edits atomically, including those made immediately before going offline.
             // Keep the PDF/settings snapshot behavior of the explicit Save and Export actions.
-            if store.save(value) { lastPersistedDraft = value }
+            if store.save(value, notify: false) { lastPersistedDraft = value }
         }
     }
     private func applySettings() {
