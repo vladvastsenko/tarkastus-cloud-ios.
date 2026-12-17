@@ -1,0 +1,55 @@
+name: Cloud unsigned device candidate
+on:
+  push:
+    branches: [qa/cloud-unsigned-device-dec17-v2]
+permissions:
+  contents: read
+jobs:
+  package:
+    runs-on: macos-15
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
+      - name: Verify that only this workflow differs from tested Cloud
+        run: |
+          test "$(git rev-parse HEAD^)" = "dc4250d93a59b6cbf7faba0c354eb64e5023615d"
+          test "$(git diff --name-only HEAD^ HEAD)" = ".github/workflows/cloud-device-qa-dec17.yml"
+      - name: Import verified Android Cloud artwork
+        run: bash scripts/fetch_android_icon.sh
+      - run: brew install xcodegen
+      - run: xcodegen generate
+      - name: Compile for physical iPhone (unsigned)
+        run: xcodebuild -project TarkastusCloud.xcodeproj -scheme TarkastusCloud -configuration Debug -sdk iphoneos -destination 'generic/platform=iOS' CODE_SIGNING_ALLOWED=NO -derivedDataPath device-build build
+      - name: Package unsigned IPA
+        run: |
+          set -euo pipefail
+          app=device-build/Build/Products/Debug-iphoneos/TarkastusCloud.app
+          test -d "$app"
+          python3 - "$app" <<'PY'
+          import pathlib, plistlib, sys
+          app = pathlib.Path(sys.argv[1])
+          info = plistlib.loads((app / "Info.plist").read_bytes())
+          assert info["CFBundleIdentifier"] == "fi.vladi.tarkastuscloud"
+          assert "iPhoneOS" in info["CFBundleSupportedPlatforms"]
+          assert set(info["UIDeviceFamily"]) == {1, 2}, "Missing iPhone or iPad support"
+          assert (app / info["CFBundleExecutable"]).is_file()
+          assert not (app / "GoogleService-Info.plist").exists()
+          privacy = plistlib.loads((app / "PrivacyInfo.xcprivacy").read_bytes())
+          reasons = {item["NSPrivacyAccessedAPIType"]: set(item["NSPrivacyAccessedAPITypeReasons"])
+                     for item in privacy["NSPrivacyAccessedAPITypes"]}
+          assert reasons["NSPrivacyAccessedAPICategoryUserDefaults"] == {"CA92.1"}
+          assert reasons["NSPrivacyAccessedAPICategoryFileTimestamp"] == {"C617.1", "3B52.1"}
+          PY
+          mkdir -p package/Payload dist
+          ditto "$app" package/Payload/TarkastusCloud.app
+          (cd package && zip -qry ../dist/TarkastusCloud-unsigned.ipa Payload)
+          unzip -tq dist/TarkastusCloud-unsigned.ipa
+          test "$(lipo -archs "$app/TarkastusCloud")" = arm64
+          shasum -a 256 dist/TarkastusCloud-unsigned.ipa
+      - uses: actions/upload-artifact@v4
+        with:
+          name: TarkastusCloud-unsigned-dc4250d
+          path: dist/TarkastusCloud-unsigned.ipa
+          retention-days: 14
