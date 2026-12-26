@@ -38,6 +38,15 @@ struct SettingsView: View {
             NavigationLink("Google Drive") { CloudDriveView() }
                 .accessibilityIdentifier("settings-google-drive")
             Button("Back") { dismiss() }
+            if let website = URL(string: "https://vladi.fi/") {
+                Link(destination: website) {
+                    Text(verbatim: "VLADI Mobile Tools & Vision · vladi.fi")
+                        .font(.footnote)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                }
+                .accessibilityIdentifier("settings-developer-website")
+            }
         }
         .navigationTitle("Settings and synchronization")
     }
