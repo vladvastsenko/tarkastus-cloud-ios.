@@ -54,7 +54,7 @@
 "2. Find the shared Tarkastus Cloud folder." = "2. Leidke Tarkastus Cloudi ühiskaust.";
 "3. Tap the three dots and choose Share or Manage access." = "3. Puudutage kolme punkti ja valige jagamine või juurdepääsu haldamine.";
 "4. Enter the employee's email and select Editor." = "4. Sisestage töötaja e-posti aadress ja valige muutja roll.";
-"5. Send the invitation. The employee accepts it and selects the shared folder in Tarkastus Cloud." = "5. Saatke kutse. Töötaja võtab kutse vastu ja valib Tarkastus Cloudis ühiskausta.";
+"5. Send the invitation. The employee accepts it and selects the shared folder in Tarkastus Cloud." = "5. Saatke kutse. Töötaja võtab kutse vastu ja valib Tout Cloudis ühiskausta.";
 "A recovery copy will be saved before replacing local report data." = "Enne kohalike aruandeandmete asendamist salvestatakse taastekoopia.";
 
 "Authentication failed. Check your credentials and try again." = "Autentimine ebaõnnestus. Kontrollige andmeid ja proovige uuesti.";
@@ -117,11 +117,11 @@
 "Save current inspector as profile" = "Salvesta praegune kontrollija profiilina";
 "Asiakkaat ja kohteet" = "Kliendid ja objektid";
 "Tallenna" = "Salvesta";
-"Unlock Tarkastus Cloud" = "Ava Tarkastus Cloud";
+"Unlock Tarkastus Cloud" = "Ava Tout Cloud";
 "Biometric protection" = "Biomeetriline kaitse";
 "Not now" = "Mitte praegu";
 "Enable" = "Luba";
-"Protect access to Tarkastus Cloud with Face ID or Touch ID. You can change this later in Settings." = "Kaitse Tarkastus Cloudi Face ID või Touch ID abil. Seda saab hiljem seadetes muuta.";
+"Protect access to Tarkastus Cloud with Face ID or Touch ID. You can change this later in Settings." = "Kaitse Tout Cloudi Face ID või Touch ID abil. Seda saab hiljem seadetes muuta.";
 "Device authentication unavailable." = "Seadme autentimine pole saadaval.";
 "Unlock inspection reports" = "Ava kontrolliaruanded";
 "Authentication failed." = "Autentimine ebaõnnestus.";
@@ -245,7 +245,7 @@
 "Local reports remain available offline. Cloud access is linked to this account." = "Kohalikud aruanded jäävad võrguühenduseta kättesaadavaks. Pilvejuurdepääs seotakse kontoga.";
 "This device is linked to another account." = "Seade on seotud teise kontoga.";
 "Sign in with the original account for cloud access, or sign out to work offline." = "Pilve kasutamiseks logi algsele kontole või logi välja võrguühenduseta tööks.";
-"The folder owner invites colleagues through Google Drive. Each employee selects the shared folder in Tarkastus Cloud." = "Kausta omanik kutsub kolleegid Google Drive'is. Iga töötaja valib jagatud kausta Tarkastus Cloudis.";
+"The folder owner invites colleagues through Google Drive. Each employee selects the shared folder in Tarkastus Cloud." = "Kausta omanik kutsub kolleegid Google Drive'is. Iga töötaja valib jagatud kausta Tout Cloudis.";
 "Local archive is linked to a company folder. Disconnecting does not remove this protection." = "Kohalik arhiiv on seotud ettevõtte kaustaga. Ühenduse katkestamine ei eemalda kaitset.";
 "Existing shared reports are not overwritten yet." = "Jagatud aruandeid ei kirjutata veel üle.";
 "Restore selected backup?" = "Taastada valitud varukoopia?";
@@ -253,5 +253,5 @@
 "PDF" = "PDF";
 "OK" = "OK";
 "—" = "—";
-"Tarkastus Cloud" = "Tarkastus Cloud";
+"Tarkastus Cloud" = "Tout Cloud";
 "Google Drive" = "Google Drive";

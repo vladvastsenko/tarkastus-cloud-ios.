@@ -54,7 +54,7 @@
 "2. Find the shared Tarkastus Cloud folder." = "2. Finn den delte Tarkastus Cloud-mappen.";
 "3. Tap the three dots and choose Share or Manage access." = "3. Trykk på de tre prikkene og velg Del eller Administrer tilgang.";
 "4. Enter the employee's email and select Editor." = "4. Skriv inn den ansattes e-postadresse og velg Redigerer.";
-"5. Send the invitation. The employee accepts it and selects the shared folder in Tarkastus Cloud." = "5. Send invitasjonen. Den ansatte godtar den og velger den delte mappen i Tarkastus Cloud.";
+"5. Send the invitation. The employee accepts it and selects the shared folder in Tarkastus Cloud." = "5. Send invitasjonen. Den ansatte godtar den og velger den delte mappen i Tout Cloud.";
 "A recovery copy will be saved before replacing local report data." = "En gjenopprettingskopi lagres før lokale rapportdata erstattes.";
 
 "Authentication failed. Check your credentials and try again." = "Autentisering mislyktes. Kontroller opplysningene og prøv igjen.";
@@ -117,11 +117,11 @@
 "Save current inspector as profile" = "Lagre gjeldende inspektør som profil";
 "Asiakkaat ja kohteet" = "Kunder og objekter";
 "Tallenna" = "Lagre";
-"Unlock Tarkastus Cloud" = "Lås opp Tarkastus Cloud";
+"Unlock Tarkastus Cloud" = "Lås opp Tout Cloud";
 "Biometric protection" = "Biometrisk beskyttelse";
 "Not now" = "Ikke nå";
 "Enable" = "Aktiver";
-"Protect access to Tarkastus Cloud with Face ID or Touch ID. You can change this later in Settings." = "Beskytt Tarkastus Cloud med Face ID eller Touch ID. Dette kan endres senere i innstillingene.";
+"Protect access to Tarkastus Cloud with Face ID or Touch ID. You can change this later in Settings." = "Beskytt Tout Cloud med Face ID eller Touch ID. Dette kan endres senere i innstillingene.";
 "Device authentication unavailable." = "Enhetsautentisering er utilgjengelig.";
 "Unlock inspection reports" = "Lås opp inspeksjonsrapporter";
 "Authentication failed." = "Autentisering mislyktes.";
@@ -245,7 +245,7 @@
 "Local reports remain available offline. Cloud access is linked to this account." = "Lokale rapporter er tilgjengelige offline. Skytilgang knyttes til kontoen.";
 "This device is linked to another account." = "Enheten er knyttet til en annen konto.";
 "Sign in with the original account for cloud access, or sign out to work offline." = "Logg inn med opprinnelig konto for skytilgang, eller logg ut for å jobbe offline.";
-"The folder owner invites colleagues through Google Drive. Each employee selects the shared folder in Tarkastus Cloud." = "Mappeeieren inviterer kolleger via Google Drive. Hver ansatt velger delt mappe i Tarkastus Cloud.";
+"The folder owner invites colleagues through Google Drive. Each employee selects the shared folder in Tarkastus Cloud." = "Mappeeieren inviterer kolleger via Google Drive. Hver ansatt velger delt mappe i Tout Cloud.";
 "Local archive is linked to a company folder. Disconnecting does not remove this protection." = "Lokalt arkiv er knyttet til en firmamappe. Frakobling fjerner ikke beskyttelsen.";
 "Existing shared reports are not overwritten yet." = "Eksisterende delte rapporter overskrives ikke ennå.";
 "Restore selected backup?" = "Gjenopprette valgt sikkerhetskopi?";
@@ -253,5 +253,5 @@
 "PDF" = "PDF";
 "OK" = "OK";
 "—" = "—";
-"Tarkastus Cloud" = "Tarkastus Cloud";
+"Tarkastus Cloud" = "Tout Cloud";
 "Google Drive" = "Google Drive";

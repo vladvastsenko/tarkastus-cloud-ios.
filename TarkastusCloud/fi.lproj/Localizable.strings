@@ -54,7 +54,7 @@
 "2. Find the shared Tarkastus Cloud folder." = "2. Etsi jaettu Tarkastus Cloud -kansio.";
 "3. Tap the three dots and choose Share or Manage access." = "3. Napauta kolmea pistettä ja valitse Jaa tai Hallinnoi käyttöoikeuksia.";
 "4. Enter the employee's email and select Editor." = "4. Syötä työntekijän sähköpostiosoite ja valitse Muokkaaja.";
-"5. Send the invitation. The employee accepts it and selects the shared folder in Tarkastus Cloud." = "5. Lähetä kutsu. Työntekijä hyväksyy sen ja valitsee jaetun kansion Tarkastus Cloudissa.";
+"5. Send the invitation. The employee accepts it and selects the shared folder in Tarkastus Cloud." = "5. Lähetä kutsu. Työntekijä hyväksyy sen ja valitsee jaetun kansion Tout Cloudissa.";
 "A recovery copy will be saved before replacing local report data." = "Palautuskopio tallennetaan ennen paikallisten raporttitietojen korvaamista.";
 
 "Authentication failed. Check your credentials and try again." = "Todennus epäonnistui. Tarkista tunnukset ja yritä uudelleen.";
@@ -117,11 +117,11 @@
 "Save current inspector as profile" = "Tallenna nykyinen tarkastaja profiiliksi";
 "Asiakkaat ja kohteet" = "Asiakkaat ja kohteet";
 "Tallenna" = "Tallenna";
-"Unlock Tarkastus Cloud" = "Avaa Tarkastus Cloud";
+"Unlock Tarkastus Cloud" = "Avaa Tout Cloud";
 "Biometric protection" = "Biometrinen suojaus";
 "Not now" = "Ei nyt";
 "Enable" = "Ota käyttöön";
-"Protect access to Tarkastus Cloud with Face ID or Touch ID. You can change this later in Settings." = "Suojaa Tarkastus Cloud Face ID:llä tai Touch ID:llä. Voit muuttaa tätä myöhemmin asetuksissa.";
+"Protect access to Tarkastus Cloud with Face ID or Touch ID. You can change this later in Settings." = "Suojaa Tout Cloud Face ID:llä tai Touch ID:llä. Voit muuttaa tätä myöhemmin asetuksissa.";
 "Device authentication unavailable." = "Laitteen todennus ei ole käytettävissä.";
 "Unlock inspection reports" = "Avaa tarkastusraportit";
 "Authentication failed." = "Todennus epäonnistui.";
@@ -245,7 +245,7 @@
 "Local reports remain available offline. Cloud access is linked to this account." = "Paikalliset raportit ovat käytettävissä offline-tilassa. Pilvipalvelu on sidottu tähän tiliin.";
 "This device is linked to another account." = "Laite on liitetty toiseen tiliin.";
 "Sign in with the original account for cloud access, or sign out to work offline." = "Kirjaudu alkuperäiselle tilille käyttääksesi pilveä tai kirjaudu ulos offline-käyttöä varten.";
-"The folder owner invites colleagues through Google Drive. Each employee selects the shared folder in Tarkastus Cloud." = "Kansion omistaja kutsuu kollegat Google Drivessa. Jokainen valitsee jaetun kansion Tarkastus Cloudissa.";
+"The folder owner invites colleagues through Google Drive. Each employee selects the shared folder in Tarkastus Cloud." = "Kansion omistaja kutsuu kollegat Google Drivessa. Jokainen valitsee jaetun kansion Tout Cloudissa.";
 "Local archive is linked to a company folder. Disconnecting does not remove this protection." = "Paikallinen arkisto on sidottu yrityskansioon. Yhteyden katkaisu ei poista suojausta.";
 "Existing shared reports are not overwritten yet." = "Jaettuja raportteja ei vielä korvata.";
 "Restore selected backup?" = "Palautetaanko valittu varmuuskopio?";
@@ -253,5 +253,5 @@
 "PDF" = "PDF";
 "OK" = "OK";
 "—" = "—";
-"Tarkastus Cloud" = "Tarkastus Cloud";
+"Tarkastus Cloud" = "Tout Cloud";
 "Google Drive" = "Google Drive";

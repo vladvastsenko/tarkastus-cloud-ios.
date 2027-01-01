@@ -54,7 +54,7 @@
 "2. Find the shared Tarkastus Cloud folder." = "2. Atrodiet koplietoto Tarkastus Cloud mapi.";
 "3. Tap the three dots and choose Share or Manage access." = "3. Pieskarieties trim punktiem un izvēlieties kopīgošanu vai piekļuves pārvaldību.";
 "4. Enter the employee's email and select Editor." = "4. Ievadiet darbinieka e-pasta adresi un izvēlieties redaktora lomu.";
-"5. Send the invitation. The employee accepts it and selects the shared folder in Tarkastus Cloud." = "5. Nosūtiet uzaicinājumu. Darbinieks to pieņem un lietotnē Tarkastus Cloud izvēlas koplietoto mapi.";
+"5. Send the invitation. The employee accepts it and selects the shared folder in Tarkastus Cloud." = "5. Nosūtiet uzaicinājumu. Darbinieks to pieņem un lietotnē Tout Cloud izvēlas koplietoto mapi.";
 "A recovery copy will be saved before replacing local report data." = "Pirms lokālo pārskatu datu aizstāšanas tiks saglabāta atjaunošanas kopija.";
 
 "Authentication failed. Check your credentials and try again." = "Autentifikācija neizdevās. Pārbaudiet datus un mēģiniet vēlreiz.";
@@ -117,11 +117,11 @@
 "Save current inspector as profile" = "Saglabāt pašreizējo inspektoru kā profilu";
 "Asiakkaat ja kohteet" = "Klienti un objekti";
 "Tallenna" = "Saglabāt";
-"Unlock Tarkastus Cloud" = "Atbloķēt Tarkastus Cloud";
+"Unlock Tarkastus Cloud" = "Atbloķēt Tout Cloud";
 "Biometric protection" = "Biometriskā aizsardzība";
 "Not now" = "Ne tagad";
 "Enable" = "Iespējot";
-"Protect access to Tarkastus Cloud with Face ID or Touch ID. You can change this later in Settings." = "Aizsargājiet Tarkastus Cloud ar Face ID vai Touch ID. To vēlāk var mainīt iestatījumos.";
+"Protect access to Tarkastus Cloud with Face ID or Touch ID. You can change this later in Settings." = "Aizsargājiet Tout Cloud ar Face ID vai Touch ID. To vēlāk var mainīt iestatījumos.";
 "Device authentication unavailable." = "Ierīces autentifikācija nav pieejama.";
 "Unlock inspection reports" = "Atbloķēt pārbaudes pārskatus";
 "Authentication failed." = "Autentifikācija neizdevās.";
@@ -245,7 +245,7 @@
 "Local reports remain available offline. Cloud access is linked to this account." = "Lokālie pārskati pieejami bezsaistē. Mākoņa piekļuve saistīta ar kontu.";
 "This device is linked to another account." = "Ierīce saistīta ar citu kontu.";
 "Sign in with the original account for cloud access, or sign out to work offline." = "Mākoņa piekļuvei pierakstieties sākotnējā kontā vai izrakstieties darbam bezsaistē.";
-"The folder owner invites colleagues through Google Drive. Each employee selects the shared folder in Tarkastus Cloud." = "Mapes īpašnieks uzaicina kolēģus Google Drive. Katrs izvēlas koplietoto mapi Tarkastus Cloud.";
+"The folder owner invites colleagues through Google Drive. Each employee selects the shared folder in Tarkastus Cloud." = "Mapes īpašnieks uzaicina kolēģus Google Drive. Katrs izvēlas koplietoto mapi Tout Cloud.";
 "Local archive is linked to a company folder. Disconnecting does not remove this protection." = "Lokālais arhīvs saistīts ar uzņēmuma mapi. Atvienošana neatceļ aizsardzību.";
 "Existing shared reports are not overwritten yet." = "Esošie koplietotie pārskati vēl netiek pārrakstīti.";
 "Restore selected backup?" = "Atjaunot izvēlēto dublējumu?";
@@ -253,5 +253,5 @@
 "PDF" = "PDF";
 "OK" = "OK";
 "—" = "—";
-"Tarkastus Cloud" = "Tarkastus Cloud";
+"Tarkastus Cloud" = "Tout Cloud";
 "Google Drive" = "Google Drive";

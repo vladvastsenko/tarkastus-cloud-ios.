@@ -54,7 +54,7 @@
 "2. Find the shared Tarkastus Cloud folder." = "2. Raskite bendrinamą „Tarkastus Cloud“ aplanką.";
 "3. Tap the three dots and choose Share or Manage access." = "3. Palieskite tris taškus ir pasirinkite bendrinimą arba prieigos valdymą.";
 "4. Enter the employee's email and select Editor." = "4. Įveskite darbuotojo el. pašto adresą ir pasirinkite redaktoriaus vaidmenį.";
-"5. Send the invitation. The employee accepts it and selects the shared folder in Tarkastus Cloud." = "5. Išsiųskite kvietimą. Darbuotojas jį priima ir programoje „Tarkastus Cloud“ pasirenka bendrinamą aplanką.";
+"5. Send the invitation. The employee accepts it and selects the shared folder in Tarkastus Cloud." = "5. Išsiųskite kvietimą. Darbuotojas jį priima ir programoje „Tout Cloud“ pasirenka bendrinamą aplanką.";
 "A recovery copy will be saved before replacing local report data." = "Prieš pakeičiant vietinius ataskaitų duomenis bus išsaugota atkūrimo kopija.";
 
 "Authentication failed. Check your credentials and try again." = "Autentifikuoti nepavyko. Patikrinkite duomenis ir bandykite dar kartą.";
@@ -117,11 +117,11 @@
 "Save current inspector as profile" = "Išsaugoti dabartinį inspektorių kaip profilį";
 "Asiakkaat ja kohteet" = "Klientai ir objektai";
 "Tallenna" = "Išsaugoti";
-"Unlock Tarkastus Cloud" = "Atrakinti Tarkastus Cloud";
+"Unlock Tarkastus Cloud" = "Atrakinti Tout Cloud";
 "Biometric protection" = "Biometrinė apsauga";
 "Not now" = "Ne dabar";
 "Enable" = "Įjungti";
-"Protect access to Tarkastus Cloud with Face ID or Touch ID. You can change this later in Settings." = "Apsaugokite Tarkastus Cloud naudodami Face ID arba Touch ID. Vėliau tai galima pakeisti nustatymuose.";
+"Protect access to Tarkastus Cloud with Face ID or Touch ID. You can change this later in Settings." = "Apsaugokite Tout Cloud naudodami Face ID arba Touch ID. Vėliau tai galima pakeisti nustatymuose.";
 "Device authentication unavailable." = "Įrenginio autentifikavimas nepasiekiamas.";
 "Unlock inspection reports" = "Atrakinti patikros ataskaitas";
 "Authentication failed." = "Autentifikuoti nepavyko.";
@@ -245,7 +245,7 @@
 "Local reports remain available offline. Cloud access is linked to this account." = "Vietinės ataskaitos pasiekiamos neprisijungus. Debesijos prieiga susieta su paskyra.";
 "This device is linked to another account." = "Įrenginys susietas su kita paskyra.";
 "Sign in with the original account for cloud access, or sign out to work offline." = "Debesijai naudokite pradinę paskyrą arba atsijunkite darbui neprisijungus.";
-"The folder owner invites colleagues through Google Drive. Each employee selects the shared folder in Tarkastus Cloud." = "Aplanko savininkas kviečia kolegas per Google Drive. Kiekvienas pasirenka bendrinamą aplanką Tarkastus Cloud.";
+"The folder owner invites colleagues through Google Drive. Each employee selects the shared folder in Tarkastus Cloud." = "Aplanko savininkas kviečia kolegas per Google Drive. Kiekvienas pasirenka bendrinamą aplanką Tout Cloud.";
 "Local archive is linked to a company folder. Disconnecting does not remove this protection." = "Vietinis archyvas susietas su įmonės aplanku. Atjungimas apsaugos nepašalina.";
 "Existing shared reports are not overwritten yet." = "Esamos bendrinamos ataskaitos dar neperrašomos.";
 "Restore selected backup?" = "Atkurti pasirinktą atsarginę kopiją?";
@@ -253,5 +253,5 @@
 "PDF" = "PDF";
 "OK" = "OK";
 "—" = "—";
-"Tarkastus Cloud" = "Tarkastus Cloud";
+"Tarkastus Cloud" = "Tout Cloud";
 "Google Drive" = "Google Drive";
